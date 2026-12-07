@@ -196,14 +196,9 @@ const izin = {
             verificationTimestamp: verificationData.timestamp || ''
         };
 
-        try {
-            const result = await api.submitIzin(izinEntry);
-            if (result.success) {
-                this.izinData.unshift(result.data);
-            }
-        } catch (error) {
-            console.error('Error submitting izin:', error);
-        }
+        const result = await api.submitIzin(izinEntry);
+        if (!result?.success) throw new Error(result?.error || 'Pengajuan izin belum tersimpan');
+        this.izinData.unshift(result.data || izinEntry);
 
         // Clear temp data
         storage.remove('temp_izin_form');
@@ -219,6 +214,7 @@ const izin = {
 
         this.renderIzinList();
         this.updateStats();
+        return true;
     },
 
     updateStats() {

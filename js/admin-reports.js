@@ -66,6 +66,9 @@ const adminReports = {
                 api.getAllIzin(),
                 api.getAllAttendance()
             ]);
+            if (![empResult, jurnalResult, leaveResult, izinResult, attResult].every(r => r?.success)) {
+                throw new Error('Sebagian data laporan belum berhasil dimuat. Buka kembali halaman laporan.');
+            }
             employees = empResult.data || [];
             jurnals = jurnalResult.data || [];
             leaves = leaveResult.data || [];
@@ -73,62 +76,21 @@ const adminReports = {
             attendances = attResult.data || [];
         } catch (error) {
             console.error('Error loading report data:', error);
-            employees = storage.get('admin_employees', []);
-            jurnals = storage.get('jurnals', []);
-            leaves = storage.get('leaves', []);
-            izinList = storage.get('izin', []);
-            attendances = storage.get('attendance', []);
+            toast.error(error.message);
+            this.rawEmployees = [];
+            this.rawAttendance = [];
+            this.leaveData = [];
+            this.jurnalData = [];
+            return;
         }
 
-        // Generate attendance data from real database records
-        this.rawAttendance = attendances;
         this.rawEmployees = employees;
-
-        this.attendanceData = employees.map(emp => {
-            const empAtt = attendances.filter(a => String(a.userId) === String(emp.id));
-            let present = 0;
-            let late = 0;
-
-            empAtt.forEach(a => {
-                if (a.clockIn) {
-                    present++;
-                    if (a.status && a.status.toLowerCase() === 'terlambat') {
-                        late++;
-                    }
-                }
-            });
-
-            // Calculate leave/absent (Cutis & Izins)
-            const empLeaves = leaves.filter(l => String(l.userId) === String(emp.id) && l.status === 'approved');
-            const empIzin = izinList.filter(i => String(i.userId) === String(emp.id) && i.status === 'approved');
-
-            // Simplified sum: duration of valid leaves + single-day izin
-            let leaveDays = 0;
-            empLeaves.forEach(l => leaveDays += parseInt(l.duration) || 1);
-            empIzin.forEach(i => leaveDays += parseInt(i.duration) || 1);
-
-            const absent = leaveDays;
-
-            return {
-                name: emp.name,
-                department: emp.department,
-                present: present,
-                late: late,
-                absent: absent,
-                total: present + absent
-            };
-        });
-
-        const currentUser = auth.getCurrentUser();
+        this.rawAttendance = attendances;
+        const directory = new Map(employees.map(emp => [String(emp.id), emp]));
+        const employeeFor = id => directory.get(String(id)) || { name: 'Karyawan ' + (id ?? 'tanpa ID'), department: '-' };
 
         this.jurnalData = jurnals.map(j => {
-            let emp = employees.find(e => e.id === j.userId);
-            if (!emp && currentUser) {
-                emp = { name: currentUser.name, department: currentUser.department || '-' };
-            }
-            if (!emp) {
-                emp = { name: 'Karyawan', department: '-' };
-            }
+            const emp = employeeFor(j.userId);
             return {
                 date: j.date,
                 name: emp.name,
@@ -144,33 +106,35 @@ const adminReports = {
         });
 
         this.leaveData = [
-            ...leaves.map(l => ({
-                name: l.typeLabel === 'Cuti Tahunan' ? 'Budi Santoso' : 'Citra Dewi',
-                department: l.typeLabel === 'Cuti Tahunan' ? 'HR' : 'Finance',
-                type: l.type === 'annual' ? 'Cuti' : l.type,
-                dates: l.startDate === l.endDate ? l.startDate : `${l.startDate} - ${l.endDate}`,
-                duration: l.duration,
-                reason: l.reason,
-                status: l.status
-            })),
-            ...izinList.map(i => ({
-                name: 'Dedi Pratama',
-                department: 'Marketing',
-                type: 'Izin',
-                dates: i.date,
-                duration: i.duration,
-                reason: i.reason,
-                status: i.status
-            }))
+            ...leaves.map(l => this.leaveRow(l, employeeFor(l.userId), 'cuti')),
+            ...izinList.map(i => this.leaveRow(i, employeeFor(i.userId), i.type === 'sick' ? 'sakit' : 'izin'))
         ];
     },
 
+    leaveRow(entry, employee, category) {
+        const start = String(entry.startDate || entry.date || '').slice(0, 10);
+        const duration = Number.parseInt(entry.duration, 10) || 1;
+        const lastDay = Date.parse(start) + (duration - 1) * 86400000;
+        const end = String(entry.endDate || (Number.isFinite(lastDay) ? new Date(lastDay).toISOString() : start)).slice(0, 10);
+        return {
+            userId: entry.userId, category, start, end,
+            name: employee.name, department: employee.department,
+            type: entry.typeLabel || category, dates: start === end ? start : start + ' - ' + end,
+            duration, reason: entry.reason, status: entry.status
+        };
+    },
+
     populateEmployeeFilter() {
-        const employees = storage.get('admin_employees', []);
-        const select = document.getElementById('jurnal-employee-filter');
-        if (select) {
-            select.innerHTML = '<option value="">Semua Karyawan</option>' +
-                employees.map(emp => `<option value="${emp.name}">${emp.name}</option>`).join('');
+        const employees = this.rawEmployees || [];
+        for (const [id, field, label, value] of [
+            ['jurnal-employee-filter', 'name', 'Semua Karyawan', this.filters.jurnal.employee],
+            ['report-dept-filter', 'department', 'Semua Departemen', this.filters.attendance.dept]
+        ]) {
+            const select = document.getElementById(id);
+            if (!select) continue;
+            const values = [...new Set(employees.map(emp => emp[field]).filter(Boolean))].sort();
+            select.replaceChildren(new Option(label, ''), ...values.map(v => new Option(v, v)));
+            select.value = value;
         }
     },
 
@@ -178,40 +142,40 @@ const adminReports = {
         // Export button
         const exportBtn = document.getElementById('btn-export-attendance');
         if (exportBtn) {
-            exportBtn.addEventListener('click', () => this.exportToExcel('attendance'));
+            exportBtn.onclick = () => this.exportToExcel('attendance');
         }
 
         // Print button
         const printBtn = document.getElementById('btn-print-attendance');
         if (printBtn) {
-            printBtn.addEventListener('click', () => this.printReport('attendance'));
+            printBtn.onclick = () => this.printReport('attendance');
         }
 
         // Month filter
         const monthFilter = document.getElementById('attendance-month');
         if (monthFilter) {
-            monthFilter.addEventListener('change', (e) => {
+            monthFilter.onchange = (e) => {
                 this.filters.attendance.month = e.target.value;
                 this.renderAttendanceReports();
-            });
+            };
         }
 
         // Department filter
         const deptFilter = document.getElementById('report-dept-filter');
         if (deptFilter) {
-            deptFilter.addEventListener('change', (e) => {
+            deptFilter.onchange = (e) => {
                 this.filters.attendance.dept = e.target.value;
                 this.renderAttendanceReports();
-            });
+            };
         }
 
         // Status filter
         const statusFilter = document.getElementById('report-status-filter');
         if (statusFilter) {
-            statusFilter.addEventListener('change', (e) => {
+            statusFilter.onchange = (e) => {
                 this.filters.attendance.status = e.target.value;
                 this.renderAttendanceReports();
-            });
+            };
         }
     },
 
@@ -220,38 +184,38 @@ const adminReports = {
         const printBtn = document.getElementById('btn-print-jurnal');
 
         if (exportBtn) {
-            exportBtn.addEventListener('click', () => this.exportToExcel('jurnal'));
+            exportBtn.onclick = () => this.exportToExcel('jurnal');
         }
 
         if (printBtn) {
-            printBtn.addEventListener('click', () => this.printReport('jurnal'));
+            printBtn.onclick = () => this.printReport('jurnal');
         }
 
         // Month filter
         const monthFilter = document.getElementById('jurnal-month');
         if (monthFilter) {
-            monthFilter.addEventListener('change', (e) => {
+            monthFilter.onchange = (e) => {
                 this.filters.jurnal.month = e.target.value;
                 this.renderJurnalReports();
-            });
+            };
         }
 
         // Employee filter
         const empFilter = document.getElementById('jurnal-employee-filter');
         if (empFilter) {
-            empFilter.addEventListener('change', (e) => {
+            empFilter.onchange = (e) => {
                 this.filters.jurnal.employee = e.target.value;
                 this.renderJurnalReports();
-            });
+            };
         }
 
         // Status filter
         const statusFilter = document.getElementById('jurnal-status-filter');
         if (statusFilter) {
-            statusFilter.addEventListener('change', (e) => {
+            statusFilter.onchange = (e) => {
                 this.filters.jurnal.status = e.target.value;
                 this.renderJurnalReports();
-            });
+            };
         }
     },
 
@@ -260,43 +224,68 @@ const adminReports = {
         const printBtn = document.getElementById('btn-print-leave');
 
         if (exportBtn) {
-            exportBtn.addEventListener('click', () => this.exportToExcel('leave'));
+            exportBtn.onclick = () => this.exportToExcel('leave');
         }
 
         if (printBtn) {
-            printBtn.addEventListener('click', () => this.printReport('leave'));
+            printBtn.onclick = () => this.printReport('leave');
         }
 
         // Month filter
         const monthFilter = document.getElementById('leave-month');
         if (monthFilter) {
-            monthFilter.addEventListener('change', (e) => {
+            monthFilter.onchange = (e) => {
                 this.filters.leave.month = e.target.value;
                 this.renderLeaveReports();
-            });
+            };
         }
 
         // Type filter
         const typeFilter = document.getElementById('leave-type-filter');
         if (typeFilter) {
-            typeFilter.addEventListener('change', (e) => {
+            typeFilter.onchange = (e) => {
                 this.filters.leave.type = e.target.value;
                 this.renderLeaveReports();
-            });
+            };
         }
 
         // Status filter
         const statusFilter = document.getElementById('leave-status-filter');
         if (statusFilter) {
-            statusFilter.addEventListener('change', (e) => {
+            statusFilter.onchange = (e) => {
                 this.filters.leave.status = e.target.value;
                 this.renderLeaveReports();
-            });
+            };
         }
     },
 
     getFilteredAttendance() {
-        return this.attendanceData.filter(row => {
+        const month = this.filters.attendance.month;
+        const monthStart = month ? Date.parse(month + '-01') : -Infinity;
+        const monthEnd = month ? new Date(monthStart) : null;
+        if (monthEnd) monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1);
+        const rows = this.rawEmployees.map(emp => {
+            const sameUser = r => String(r.userId) === String(emp.id);
+            const shifts = this.rawAttendance.filter(r => sameUser(r) && r.clockIn && (!month || String(r.date).startsWith(month)));
+            const late = shifts.filter(r => ['late', 'terlambat'].includes(String(r.status).toLowerCase())).length;
+            let absent = 0;
+            for (const leave of this.leaveData.filter(r => sameUser(r) && r.status === 'approved')) {
+                const first = Math.max(Date.parse(leave.start), monthStart);
+                const limit = Math.min(Date.parse(leave.end) + 86400000, monthEnd?.getTime() ?? Infinity);
+                if (limit > first) absent += (limit - first) / 86400000;
+            }
+            let overtimeMinutes = 0;
+            for (const shift of shifts) {
+                const minutes = value => {
+                    const match = /^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?$/.exec(String(value));
+                    return match && +match[1] < 24 && +match[2] < 60 ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+                };
+                const elapsed = minutes(shift.clockOut) - minutes(shift.overtimeStart);
+                if (Number.isFinite(elapsed)) overtimeMinutes += (elapsed + 1440) % 1440;
+            }
+            return { name: emp.name, department: emp.department, present: shifts.length, late, absent, total: shifts.length + absent, overtimeMinutes };
+        });
+        return rows.filter(row => {
             const matchesDept = !this.filters.attendance.dept || row.department === this.filters.attendance.dept;
             const matchesStatus = !this.filters.attendance.status ||
                 (this.filters.attendance.status === 'present' && row.present > 0) ||
@@ -310,16 +299,15 @@ const adminReports = {
         return this.jurnalData.filter(row => {
             const matchesEmp = !this.filters.jurnal.employee || row.name === this.filters.jurnal.employee;
             const matchesStatus = !this.filters.jurnal.status || row.status === this.filters.jurnal.status;
-            return matchesEmp && matchesStatus;
+            return (!this.filters.jurnal.month || String(row.date).startsWith(this.filters.jurnal.month)) && matchesEmp && matchesStatus;
         });
     },
 
     getFilteredLeave() {
         return this.leaveData.filter(row => {
-            const matchesType = !this.filters.leave.type ||
-                (this.filters.leave.type === 'cuti' && row.type.toLowerCase().includes('cuti')) ||
-                (this.filters.leave.type === 'izin' && row.type.toLowerCase().includes('izin')) ||
-                (this.filters.leave.type === 'sakit' && row.type.toLowerCase().includes('sakit'));
+            const { month, type } = this.filters.leave;
+            if (month && (row.start.slice(0, 7) > month || row.end.slice(0, 7) < month)) return false;
+            const matchesType = !type || row.category === type;
             const matchesStatus = !this.filters.leave.status || row.status === this.filters.leave.status;
             return matchesType && matchesStatus;
         });
@@ -345,6 +333,7 @@ const adminReports = {
                 <td class="text-center" style="color: var(--color-warning); font-weight: 600;">${row.late}</td>
                 <td class="text-center" style="color: var(--color-danger); font-weight: 600;">${row.absent}</td>
                 <td class="text-center">${row.total}</td>
+                <td class="text-center">${row.overtimeMinutes}</td>
                 <td>
                     <button class="btn-action view" onclick="adminReports.viewDetail('${row.name}')">
                         <i class="fas fa-eye"></i>
@@ -371,10 +360,12 @@ const adminReports = {
                         <span class="mobile-card-value" style="color: var(--color-warning);">${row.late}</span>
                     </div>
                     <div class="mobile-card-row">
-                        <span class="mobile-card-label">Absen</span>
+                        <span class="mobile-card-label">Cuti/izin disetujui</span>
                         <span class="mobile-card-value" style="color: var(--color-danger);">${row.absent}</span>
                     </div>
                     <div class="mobile-card-row">
+                        <span class="mobile-card-label">Lembur (menit)</span><span>${row.overtimeMinutes}</span>
+                    </div><div class="mobile-card-row">
                         <span class="mobile-card-label">Total</span>
                         <span class="mobile-card-value">${row.total}</span>
                     </div>
@@ -467,7 +458,10 @@ const adminReports = {
                 break;
         }
 
-        // For demo, we'll export as CSV
+        if (!data.length) {
+            toast.info('Tidak ada data untuk diekspor pada filter ini.');
+            return;
+        }
         const csv = this.convertToCSV(data);
         this.downloadFile(csv, filename, 'text/csv');
 
@@ -481,7 +475,9 @@ const adminReports = {
         const rows = data.map(row =>
             headers.map(header => {
                 const val = row[header];
-                return `"${val}"`;
+                const str = String(val ?? '');
+                const safe = /^[=+@\-\t\r]/.test(str) ? "'" + str : str;
+                return '"' + safe.replace(/"/g, '""') + '"';
             }).join(',')
         );
 
