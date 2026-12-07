@@ -224,10 +224,12 @@ const dateTime = {
         return this.formatDate(new Date());
     },
 
-    getLocalDate() {
-        // Returns YYYY-MM-DD for the local timezone, not UTC
-        const today = new Date();
-        return new Date(today.getTime() - (today.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    getLocalDate(now = new Date()) {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(now);
+        const part = type => parts.find(item => item.type === type).value;
+        return part('year') + '-' + part('month') + '-' + part('day');
     },
 
     getGreeting() {

@@ -7,8 +7,8 @@ const shiftSchedule = {
     employees: [],
     shifts: [],
     scheduleData: {},
-    currentMonth: new Date().getMonth(),
-    currentYear: new Date().getFullYear(),
+    currentMonth: null,
+    currentYear: null,
     filters: {
         department: '',
         search: ''
@@ -24,7 +24,10 @@ const shiftSchedule = {
 
         await this.loadData();
         this.filters.department = syncDepartmentFilter('schedule-dept-filter', this.employees, this.filters.department);
-        this.bindEvents();
+        if (!this.eventsBound) {
+            this.bindEvents();
+            this.eventsBound = true;
+        }
         this.renderTable();
         this.updateSummary();
     },
@@ -53,12 +56,8 @@ const shiftSchedule = {
                     }
                 });
 
-                if (Object.keys(loadedSchedules).length > 0) {
-                    this.scheduleData = loadedSchedules;
-                    storage.set('shift_schedule', loadedSchedules);
-                } else {
-                    this.scheduleData = storage.get('shift_schedule', {});
-                }
+                this.scheduleData = loadedSchedules;
+                storage.set('shift_schedule', loadedSchedules);
             }
         } catch (error) {
             console.error('Error loading schedule data:', error);
@@ -67,47 +66,18 @@ const shiftSchedule = {
             this.scheduleData = storage.get('shift_schedule', {});
         }
 
-        // Set current month/year from selectors
+        const [year, month] = dateTime.getLocalDate().split('-').map(Number);
+        this.currentMonth ??= month - 1;
+        this.currentYear ??= year;
         const monthSelect = document.getElementById('schedule-month');
         const yearSelect = document.getElementById('schedule-year');
-
-        if (monthSelect) this.currentMonth = parseInt(monthSelect.value);
-        if (yearSelect) this.currentYear = parseInt(yearSelect.value);
-
-        // Generate sample data if empty (for demo)
-        this.generateSampleData();
-    },
-
-    generateSampleData() {
-        const key = `${this.currentYear}-${this.currentMonth}`;
-        if (!this.scheduleData[key]) {
-            this.scheduleData[key] = {};
-        }
-
-        // Generate random shifts for demo if no data exists
-        this.employees.forEach(emp => {
-            if (!this.scheduleData[key][emp.id]) {
-                this.scheduleData[key][emp.id] = {};
-                const daysInMonth = this.getDaysInMonth(this.currentMonth, this.currentYear);
-
-                for (let day = 1; day <= daysInMonth; day++) {
-                    const date = new Date(this.currentYear, this.currentMonth, day);
-                    const dayOfWeek = date.getDay();
-
-                    // Weekend = libur
-                    if (dayOfWeek === 0 || dayOfWeek === 6) {
-                        this.scheduleData[key][emp.id][day] = 'Libur';
-                    } else {
-                        // Random shift for weekdays
-                        const shifts = ['Pagi', 'Pagi', 'Pagi', 'Siang', 'Malam']; // Weighted towards Pagi
-                        const randomShift = shifts[Math.floor(Math.random() * shifts.length)];
-                        this.scheduleData[key][emp.id][day] = randomShift;
-                    }
-                }
+        if (monthSelect) monthSelect.value = this.currentMonth;
+        if (yearSelect) {
+            if (!Array.from(yearSelect.options).some(option => Number(option.value) === this.currentYear)) {
+                yearSelect.add(new Option(this.currentYear, this.currentYear));
             }
-        });
-
-        storage.set('shift_schedule', this.scheduleData);
+            yearSelect.value = this.currentYear;
+        }
     },
 
     bindEvents() {
@@ -259,7 +229,7 @@ const shiftSchedule = {
                 const dayOfWeek = date.getDay();
                 const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
 
-                const currentShift = monthData[emp.id]?.[day] || (isWeekend ? 'Libur' : '');
+                const currentShift = monthData[emp.id]?.[day] || '';
 
                 const td = document.createElement('td');
                 td.className = `shift-select-cell ${isWeekend ? 'weekend' : ''}`;
