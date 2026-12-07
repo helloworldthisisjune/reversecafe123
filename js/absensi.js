@@ -223,6 +223,10 @@ const absensi = {
             const button = document.getElementById('btn-' + action);
             if (button) button.onclick = () => {
                 if (!this.canRecord(action)) return;
+                if (API_BASE_URL && !auth.getCurrentUser()?.attendanceToken) {
+                    toast.error('Login ulang untuk mengaktifkan penyimpanan bukti absensi.');
+                    return;
+                }
                 router.navigate('face-recognition');
                 window.faceRecognition.init(action);
             };
@@ -253,6 +257,8 @@ const absensi = {
             ...this.attendanceData,
             [field]: time,
             userId: auth.getCurrentUser()?.id || 'demo-user',
+            attendanceEvent: action,
+            attendanceToken: auth.getCurrentUser()?.attendanceToken,
             verification: { timestamp: verification.timestamp, location: verification.location, photo: verification.photo }
         };
         if (action === 'clock-in') entry.status = 'ontime';
@@ -260,7 +266,9 @@ const absensi = {
         try {
             const result = await api.saveAttendance(entry);
             if (!result?.success) throw new Error(result?.error || 'Absensi belum terkonfirmasi');
-            this.attendanceData = { ...entry, ...result.data };
+            if (API_BASE_URL && !result.evidenceSaved) throw new Error('Bukti absensi belum terkonfirmasi. Periksa riwayat absensi.');
+            const { attendanceToken, attendanceEvent, verification: proof, ...record } = entry;
+            this.attendanceData = { ...record, ...result.data };
             if (nextState) this.currentState = nextState;
             toast.success(label + ' tercatat pukul ' + time);
             return true;
