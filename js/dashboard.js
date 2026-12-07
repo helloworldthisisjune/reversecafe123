@@ -8,7 +8,6 @@ const dashboard = {
     attendanceData: [],
 
     async init() {
-        if (this.initialized) return;
 
         await this.loadData();
 
@@ -25,14 +24,16 @@ const dashboard = {
             const currentUser = auth.getCurrentUser();
             if (currentUser && currentUser.id) {
                 // Fetch attendance and global settings concurrently
-                const [attResult, settingsRes, shiftResult] = await Promise.all([
+                const [attResult, settingsRes, shiftResult, profileResult] = await Promise.all([
                     api.getAttendance(currentUser.id),
                     api.getSettings(),
-                    api.getShifts()
+                    api.getShifts(),
+                    api.getEmployeeProfile(currentUser.id)
                 ]);
 
                 this.attendanceData = (attResult && attResult.success) ? attResult.data : [];
 
+                this.profile = profileResult?.success ? profileResult.data : null;
                 this.scheduleSettings = settingsRes?.success ? settingsRes.data : null;
                 this.shiftDefinitions = shiftResult?.success ? shiftResult.data : [];
 
@@ -82,11 +83,13 @@ const dashboard = {
 
         // Update shift info
         const user = auth.getCurrentUser();
-        const currentShiftName = scheduledShift(this.scheduleSettings, user?.id, dateTime.getLocalDate()) || user?.shift || 'Pagi';
+        const currentShiftName = scheduledShift(this.scheduleSettings, this.profile?.id || user?.id, dateTime.getLocalDate()) || this.profile?.shift || user?.shift || '';
         const activeShift = (this.shiftDefinitions || []).find(shift => shift.name === currentShiftName);
 
         if (shiftEl) {
-            if (currentShiftName === 'Libur') {
+            if (!currentShiftName) {
+                shiftEl.textContent = 'Shift belum tersedia';
+            } else if (currentShiftName === 'Libur') {
                 shiftEl.textContent = `Shift: Libur (Tidak ada jadwal)`;
             } else {
                 shiftEl.textContent = activeShift?.startTime && activeShift?.endTime

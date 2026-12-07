@@ -25,17 +25,18 @@ const absensi = {
         const userId = currentUser?.id || 'demo-user';
 
         try {
-            const [result, settingsRes] = await Promise.all([
+            const [result, settingsRes, profileResult] = await Promise.all([
                 api.getTodayAttendance(userId),
-                api.getSettings()
+                api.getSettings(),
+                api.getEmployeeProfile(userId)
             ]);
 
             if (!result?.success) throw new Error(result?.error || 'Gagal memuat absensi');
             const todayAttendance = { ...result.data };
             todayAttendance.date ||= dateTime.getLocalDate();
             if (!todayAttendance.clockIn) {
-                todayAttendance.shift = scheduledShift(settingsRes?.success ? settingsRes.data : null, userId, todayAttendance.date)
-                    || currentUser?.shift || todayAttendance.shift || 'Pagi';
+                todayAttendance.shift = scheduledShift(settingsRes?.success ? settingsRes.data : null, profileResult?.data?.id || userId, todayAttendance.date)
+                    || (profileResult?.success && profileResult.data?.shift) || currentUser?.shift || todayAttendance.shift || 'Pagi';
             }
 
             // Ensure null values are explicitly set (not undefined)
