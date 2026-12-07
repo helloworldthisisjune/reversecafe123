@@ -9,24 +9,15 @@ const absensi = {
     liveClockInterval: null,
 
     async init() {
-        console.log('Initializing absensi page...');
+        this.currentState = 'loading';
+        this.attendanceData = {};
+        this.updateUI();
         await this.loadTodayAttendance();
-        await this.loadAttendanceHistory();
-        console.log('Current state:', this.currentState);
-        console.log('Attendance data:', this.attendanceData);
         this.initLiveClock();
         this.initButtons();
         this.renderTimeline();
         this.updateUI();
-
-        // Debug button state
-        setTimeout(() => {
-            const btnClockIn = document.getElementById('btn-clock-in');
-            if (btnClockIn) {
-                console.log('Clock In button - disabled:', btnClockIn.disabled);
-                console.log('Clock In button - visible:', btnClockIn.offsetParent !== null);
-            }
-        }, 100);
+        await this.loadAttendanceHistory();
     },
 
     async loadTodayAttendance() {
@@ -56,6 +47,7 @@ const absensi = {
                 }
             }
 
+            if (!result?.success) throw new Error(result?.error || 'Gagal memuat absensi');
             let todayAttendance = result?.data || {};
 
             if (!todayAttendance.date) {
@@ -121,15 +113,17 @@ const absensi = {
                 this.currentState = 'waiting';
             }
 
-            console.log('Loaded attendance for today:', todayAttendance.date, this.attendanceData);
+
         } catch (error) {
-            console.error('Error loading attendance:', error);
+            this.currentState = 'unavailable';
+            toast.error('Absensi belum berhasil dimuat. Buka kembali halaman absensi.');
         }
     },
 
     async loadAttendanceHistory() {
         try {
-            const result = await api.getAllAttendance();
+            const result = await api.getAttendance(auth.getCurrentUser()?.id);
+            if (!result?.success) throw new Error('Riwayat belum tersedia');
             const allData = result.data || [];
 
             // Filter by current user
@@ -139,7 +133,8 @@ const absensi = {
 
             this.renderHistory(historyData);
         } catch (error) {
-            console.error('Error loading history:', error);
+            const tbody = document.getElementById('attendance-history');
+            if (tbody) tbody.innerHTML = '<tr><td colspan="6">Riwayat belum berhasil dimuat.</td></tr>';
         }
     },
 
@@ -156,16 +151,16 @@ const absensi = {
             // Calculate duration if clocked out
             let duration = '--';
             if (record.clockIn && record.clockOut) {
-                const [inH, inM] = record.clockIn.split(':').map(Number);
-                const [outH, outM] = record.clockOut.split(':').map(Number);
+                const [inH, inM] = record.clockIn.split(/[:.]/).map(Number);
+                const [outH, outM] = record.clockOut.split(/[:.]/).map(Number);
                 let diffInMinutes = (outH * 60 + outM) - (inH * 60 + inM);
 
-                // Subtract break (assuming 1 hour if they took a break)
+                if (diffInMinutes < 0) diffInMinutes += 1440;
                 if (record.breakStart && record.breakEnd) {
-                    const [bInH, bInM] = record.breakStart.split(':').map(Number);
-                    const [bOutH, bOutM] = record.breakEnd.split(':').map(Number);
+                    const [bInH, bInM] = record.breakStart.split(/[:.]/).map(Number);
+                    const [bOutH, bOutM] = record.breakEnd.split(/[:.]/).map(Number);
                     const breakMinutes = (bOutH * 60 + bOutM) - (bInH * 60 + bInM);
-                    diffInMinutes -= breakMinutes;
+                    diffInMinutes -= (breakMinutes + 1440) % 1440;
                 }
 
                 if (diffInMinutes > 0) {
@@ -177,9 +172,9 @@ const absensi = {
 
             // Status Badge
             let statusBadge = '<span class="badge-status">Waiting</span>';
-            if (record.status.toLowerCase() === 'ontime') {
+            if (String(record.status || '').toLowerCase() === 'ontime') {
                 statusBadge = '<span class="badge-status success">Tepat Waktu</span>';
-            } else if (record.status.toLowerCase() === 'terlambat' || record.status.toLowerCase() === 'late') {
+            } else if (String(record.status || '').toLowerCase() === 'terlambat' || String(record.status || '').toLowerCase() === 'late') {
                 statusBadge = '<span class="badge-status warning">Terlambat</span>';
             }
 
@@ -224,198 +219,53 @@ const absensi = {
     },
 
     initButtons() {
-        // Clock In - Add both click and touch events for mobile
-        const btnClockIn = document.getElementById('btn-clock-in');
-        if (btnClockIn) {
-            btnClockIn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.handleClockIn();
-            });
-            btnClockIn.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                this.handleClockIn();
-            });
-            console.log('Clock In button initialized, disabled:', btnClockIn.disabled);
-        }
-
-        // Break
-        const btnBreak = document.getElementById('btn-break');
-        if (btnBreak) {
-            btnBreak.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.handleBreak();
-            });
-            btnBreak.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                this.handleBreak();
-            });
-        }
-
-        // After Break
-        const btnAfterBreak = document.getElementById('btn-after-break');
-        if (btnAfterBreak) {
-            btnAfterBreak.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.handleAfterBreak();
-            });
-            btnAfterBreak.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                this.handleAfterBreak();
-            });
-        }
-
-        // Overtime
-        const btnOvertime = document.getElementById('btn-overtime');
-        if (btnOvertime) {
-            btnOvertime.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.handleOvertime();
-            });
-            btnOvertime.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                this.handleOvertime();
-            });
-        }
-
-        // Clock Out
-        const btnClockOut = document.getElementById('btn-clock-out');
-        if (btnClockOut) {
-            btnClockOut.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.handleClockOut();
-            });
-            btnClockOut.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                this.handleClockOut();
-            });
+        for (const action of Object.keys(this.actions)) {
+            const button = document.getElementById('btn-' + action);
+            if (button) button.onclick = () => {
+                if (!this.canRecord(action)) return;
+                router.navigate('face-recognition');
+                window.faceRecognition.init(action);
+            };
         }
     },
 
-    handleClockIn() {
-        if (this.attendanceData.clockIn) return;
-
-        // Navigate to face recognition first
-        router.navigate('face-recognition');
-        setTimeout(() => {
-            if (window.faceRecognition) {
-                window.faceRecognition.init('clock-in');
-            }
-        }, 100);
+    actions: {
+        'clock-in': ['clockIn', 'clocked-in', 'Clock In'],
+        break: ['breakStart', 'on-break', 'Mulai istirahat'],
+        'after-break': ['breakEnd', 'clocked-in', 'Selesai istirahat'],
+        overtime: ['overtimeStart', null, 'Mulai lembur'],
+        'clock-out': ['clockOut', 'completed', 'Clock Out']
     },
 
-    handleBreak() {
-        if (!this.attendanceData.clockIn || this.attendanceData.breakStart) return;
-
-        // Navigate to face recognition
-        router.navigate('face-recognition');
-        setTimeout(() => {
-            if (window.faceRecognition) {
-                window.faceRecognition.init('break');
-            }
-        }, 100);
+    canRecord(action) {
+        const record = this.attendanceData;
+        const rule = this.actions[action];
+        if (!rule || !record.date || record.clockOut || record[rule[0]]) return false;
+        if (action === 'clock-in') return this.currentState === 'waiting';
+        return Boolean(record.clockIn && (action !== 'after-break' || record.breakStart));
     },
 
-    handleAfterBreak() {
-        if (!this.attendanceData.breakStart || this.attendanceData.breakEnd) return;
-
-        // Navigate to face recognition
-        router.navigate('face-recognition');
-        setTimeout(() => {
-            if (window.faceRecognition) {
-                window.faceRecognition.init('after-break');
-            }
-        }, 100);
-    },
-
-    handleOvertime() {
-        if (!this.attendanceData.clockIn) return;
-
-        // Navigate to face recognition
-        router.navigate('face-recognition');
-        setTimeout(() => {
-            if (window.faceRecognition) {
-                window.faceRecognition.init('overtime');
-            }
-        }, 100);
-    },
-
-    handleClockOut() {
-        if (!this.attendanceData.clockIn || this.attendanceData.clockOut) return;
-
-        // Navigate to face recognition
-        router.navigate('face-recognition');
-        setTimeout(() => {
-            if (window.faceRecognition) {
-                window.faceRecognition.init('clock-out');
-            }
-        }, 100);
-    },
-
-    // Process attendance after face recognition verification
-    async processWithVerification(action, verificationData) {
-        const now = new Date();
-        const timeStr = dateTime.formatTime(now);
-
-        switch (action) {
-            case 'clock-in':
-                this.attendanceData.clockIn = timeStr;
-                this.attendanceData.status = 'ontime';
-                this.currentState = 'clocked-in';
-                toast.success(`Clock In berhasil: ${timeStr}`);
-                break;
-            case 'break':
-                this.attendanceData.breakStart = timeStr;
-                this.currentState = 'on-break';
-                toast.info(`Mulai istirahat: ${timeStr}`);
-                break;
-            case 'after-break':
-                this.attendanceData.breakEnd = timeStr;
-                this.currentState = 'clocked-in';
-                toast.success(`Selesai istirahat: ${timeStr}`);
-                break;
-            case 'overtime':
-                this.attendanceData.overtimeStart = timeStr;
-                toast.info(`Mulai lembur: ${timeStr}`);
-                break;
-            case 'clock-out':
-                this.attendanceData.clockOut = timeStr;
-                this.currentState = 'completed';
-                toast.success(`Clock Out berhasil: ${timeStr}`);
-                break;
-        }
-
-        // Save verification data
-        this.attendanceData.verification = {
-            timestamp: verificationData.timestamp,
-            location: verificationData.location,
-            photo: verificationData.photo
+    async processWithVerification(action, verification) {
+        if (!this.canRecord(action) || this.saving) return false;
+        const [field, nextState, label] = this.actions[action];
+        const time = dateTime.formatTime(new Date(verification.timestamp));
+        const entry = {
+            ...this.attendanceData,
+            [field]: time,
+            userId: auth.getCurrentUser()?.id || 'demo-user',
+            verification: { timestamp: verification.timestamp, location: verification.location, photo: verification.photo }
         };
-
-        await this.saveAttendance();
-        this.updateUI();
-        this.renderTimeline();
-
-        // Clean up temp data
-        storage.remove('temp_attendance');
-    },
-
-    async saveAttendance() {
-        const currentUser = auth.getCurrentUser();
-        this.attendanceData.userId = currentUser?.id || 'demo-user';
-
+        if (action === 'clock-in') entry.status = 'ontime';
+        this.saving = true;
         try {
-            const result = await api.saveAttendance(this.attendanceData);
-            if (result && result.success && result.data) {
-                // Keep the frontend in sync with server-calculated data (especially 'status')
-                this.attendanceData = result.data;
-            }
-        } catch (error) {
-            console.error('Error saving attendance:', error);
+            const result = await api.saveAttendance(entry);
+            if (!result?.success) throw new Error(result?.error || 'Absensi belum terkonfirmasi');
+            this.attendanceData = { ...entry, ...result.data };
+            if (nextState) this.currentState = nextState;
+            toast.success(label + ' tercatat pukul ' + time);
+            return true;
+        } finally {
+            this.saving = false;
         }
     },
 
@@ -429,6 +279,11 @@ const absensi = {
             statusRing.className = 'status-ring';
 
             switch (this.currentState) {
+                case 'unavailable':
+                case 'loading':
+                    if (statusText) statusText.textContent = this.currentState === 'loading' ? 'Memuat absensi…' : 'Absensi belum tersedia';
+                    if (statusSubtext) statusSubtext.textContent = '';
+                    break;
                 case 'libur':
                     statusRing.classList.add('waiting'); // Reuse waiting style or custom if desired
                     if (statusText) statusText.textContent = 'Hari Libur';
@@ -457,65 +312,13 @@ const absensi = {
             }
         }
 
-        // Update buttons
-        const btnClockIn = document.getElementById('btn-clock-in');
-        const btnBreak = document.getElementById('btn-break');
-        const btnAfterBreak = document.getElementById('btn-after-break');
-        const btnOvertime = document.getElementById('btn-overtime');
-        const btnClockOut = document.getElementById('btn-clock-out');
-
-        // Clock In button
-        if (btnClockIn) {
-            const isClockedIn = this.attendanceData.clockIn !== null && this.attendanceData.clockIn !== undefined;
-            const isLibur = this.currentState === 'libur';
-
-            btnClockIn.disabled = isClockedIn || isLibur;
-
-            if (isClockedIn) {
-                btnClockIn.classList.add('completed');
-                const timeEl = document.getElementById('clock-in-time');
-                if (timeEl) timeEl.textContent = this.attendanceData.clockIn;
-            } else if (isLibur) {
-                btnClockIn.classList.add('completed');
-            } else {
-                btnClockIn.classList.remove('completed');
-            }
-        }
-
-        // Break button
-        if (btnBreak) {
-            btnBreak.disabled = !this.attendanceData.clockIn || this.attendanceData.breakStart !== null || this.attendanceData.clockOut !== null;
-            if (this.attendanceData.breakStart) {
-                btnBreak.classList.add('completed');
-                document.getElementById('break-time').textContent = this.attendanceData.breakStart;
-            }
-        }
-
-        // After Break button
-        if (btnAfterBreak) {
-            btnAfterBreak.disabled = !this.attendanceData.breakStart || this.attendanceData.breakEnd !== null || this.attendanceData.clockOut !== null;
-            if (this.attendanceData.breakEnd) {
-                btnAfterBreak.classList.add('completed');
-                document.getElementById('after-break-time').textContent = this.attendanceData.breakEnd;
-            }
-        }
-
-        // Overtime button
-        if (btnOvertime) {
-            btnOvertime.disabled = !this.attendanceData.clockIn || this.attendanceData.clockOut !== null;
-            if (this.attendanceData.overtimeStart) {
-                btnOvertime.classList.add('completed');
-                document.getElementById('overtime-time').textContent = this.attendanceData.overtimeStart;
-            }
-        }
-
-        // Clock Out button
-        if (btnClockOut) {
-            btnClockOut.disabled = !this.attendanceData.clockIn || this.attendanceData.clockOut !== null;
-            if (this.attendanceData.clockOut) {
-                btnClockOut.classList.add('completed');
-                document.getElementById('clock-out-time').textContent = this.attendanceData.clockOut;
-            }
+        for (const [action, [field]] of Object.entries(this.actions)) {
+            const button = document.getElementById('btn-' + action);
+            if (!button) continue;
+            button.disabled = !this.canRecord(action);
+            button.classList.toggle('completed', Boolean(this.attendanceData[field]));
+            const time = button.querySelector('.btn-time');
+            if (time) time.textContent = this.attendanceData[field] || '--:--';
         }
     },
 
@@ -530,6 +333,7 @@ const absensi = {
             const timeEl = item.querySelector('.timeline-time');
 
             item.className = 'timeline-item pending';
+            if (timeEl) timeEl.textContent = '--:--';
 
             switch (type) {
                 case 'clock-in':

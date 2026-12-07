@@ -128,10 +128,12 @@ const cuti = {
                 toast.success('Pengajuan cuti berhasil dikirim!');
             } else {
                 toast.error(result.error || 'Gagal mengajukan cuti');
+                return;
             }
         } catch (error) {
             console.error('Error submitting leave:', error);
             toast.error('Terjadi kesalahan');
+            return;
         }
 
         // Reset form

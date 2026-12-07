@@ -52,7 +52,7 @@ const auth = {
     async handleLogin(e) {
         e.preventDefault();
 
-        const email = document.getElementById('login-email').value;
+        const email = document.getElementById('login-email').value.trim();
         const password = document.getElementById('login-password').value;
         const role = document.querySelector('input[name="role"]:checked').value;
 
@@ -77,7 +77,7 @@ const auth = {
                     id: result.data.id,
                     email: result.data.email,
                     name: result.data.name,
-                    role: result.data.role || role,
+                    role: result.data.role || 'employee',
                     department: result.data.department || '',
                     position: result.data.position || '',
                     shift: result.data.shift || '',
@@ -88,7 +88,7 @@ const auth = {
                 // Local-only fallback (no backend configured) - for testing only
                 const displayName = email.split('@')[0] || 'User';
                 user = {
-                    id: 'user_' + Date.now(),
+                    id: 'local_' + email.toLowerCase(),
                     email: email,
                     name: role === 'admin' ? 'Admin (Local)' : displayName,
                     role: role,

@@ -27,17 +27,17 @@ const api = {
                 body: JSON.stringify({ action, ...data })
             });
 
+            if (!response.ok) return { success: false, error: `Server merespons HTTP ${response.status}` };
             const text = await response.text();
             try {
                 return JSON.parse(text);
             } catch (e) {
-                console.error('Failed to parse response:', text.substring(0, 200));
+                console.error('Respons server tidak valid');
                 return { success: false, error: 'Invalid response from server' };
             }
         } catch (error) {
             console.error('API Error:', error);
-            // Fallback to localStorage on network error
-            return this._localFallback(action, data);
+            return { success: false, error: 'Koneksi terputus. Periksa riwayat sebelum mengirim ulang.' };
         }
     },
 
@@ -69,7 +69,7 @@ const api = {
     async getAttendance(userId) {
         if (!API_BASE_URL) {
             const all = storage.get('attendance', []);
-            return { success: true, data: all };
+            return { success: true, data: all.filter(a => String(a.userId) === String(userId)) };
         }
         return this.request('getAttendance', { userId });
     },
@@ -78,7 +78,7 @@ const api = {
         if (!API_BASE_URL) {
             const today = dateTime.getLocalDate();
             const all = storage.get('attendance', []);
-            const todayRecord = all.find(a => a.date === today);
+            const todayRecord = all.find(a => a.date === today && String(a.userId) === String(userId));
             return {
                 success: true,
                 data: todayRecord || {
@@ -93,9 +93,9 @@ const api = {
     async saveAttendance(data) {
         if (!API_BASE_URL) {
             const all = storage.get('attendance', []);
-            const idx = all.findIndex(a => a.date === data.date);
+            const idx = all.findIndex(a => a.date === data.date && String(a.userId) === String(data.userId));
             if (idx >= 0) { all[idx] = data; } else { all.unshift(data); }
-            storage.set('attendance', all);
+            if (!storage.set('attendance', all)) return { success: false, error: 'Penyimpanan lokal penuh' };
             return { success: true, data: data };
         }
         return this.request('saveAttendance', data);

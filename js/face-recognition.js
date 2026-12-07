@@ -297,11 +297,12 @@ const faceRecognition = {
     checkCanSubmit() {
         const confirmBtn = document.getElementById('btn-confirm-attendance');
         if (confirmBtn) {
-            confirmBtn.disabled = !(this.photoCaptured && this.locationVerified);
+            confirmBtn.disabled = this.submitting || !(this.photoCaptured && this.locationVerified);
         }
     },
 
-    confirmAttendance() {
+    async confirmAttendance() {
+        if (this.submitting) return;
         if (!this.photoCaptured || !this.locationVerified) {
             toast.error('Harap verifikasi wajah dan lokasi terlebih dahulu!');
             return;
@@ -319,31 +320,23 @@ const faceRecognition = {
             photo: this.canvas ? this.canvas.toDataURL('image/png') : null
         };
 
-        // Store temporary data
-        storage.set('temp_attendance', attendanceData);
-
-        // Process based on action
-        toast.success('Verifikasi berhasil!');
-
-        // Wrap in async IIFE to allow awaiting the process before navigating
-        (async () => {
-            try {
-                if (this.currentAction === 'izin') {
-                    if (window.izin) {
-                        await window.izin.submitWithVerification(attendanceData);
-                    }
-                    setTimeout(() => router.navigate('izin'), 500);
-                } else {
-                    if (window.absensi) {
-                        await window.absensi.processWithVerification(this.currentAction, attendanceData);
-                    }
-                    setTimeout(() => router.navigate('absensi'), 500);
-                }
-            } catch (error) {
-                console.error('Processing error:', error);
-                toast.error('Terjadi kesalahan saat memproses data.');
+        this.submitting = true;
+        this.checkCanSubmit();
+        try {
+            const isIzin = attendanceData.action === 'izin';
+            const saved = isIzin
+                ? await window.izin.submitWithVerification(attendanceData)
+                : await window.absensi.processWithVerification(attendanceData.action, attendanceData);
+            if (saved) {
+                this.stopCamera();
+                router.navigate(isIzin ? 'izin' : 'absensi');
             }
-        })();
+        } catch (error) {
+            toast.error(error.message || 'Penyimpanan belum terkonfirmasi. Periksa riwayat sebelum mencoba lagi.');
+        } finally {
+            this.submitting = false;
+            this.checkCanSubmit();
+        }
     },
 
     // Cleanup when leaving page

@@ -64,14 +64,16 @@ const toast = {
                 <i class="fas ${icons[type]}"></i>
             </div>
             <div class="toast-content">
-                <div class="toast-title">${title || titles[type]}</div>
-                <div class="toast-message">${message}</div>
+                <div class="toast-title"></div>
+                <div class="toast-message"></div>
             </div>
             <button class="toast-close" onclick="this.parentElement.remove()">
                 <i class="fas fa-times"></i>
             </button>
         `;
 
+        toastEl.querySelector('.toast-title').textContent = title || titles[type];
+        toastEl.querySelector('.toast-message').textContent = message;
         this.container.appendChild(toastEl);
 
         // Auto remove
