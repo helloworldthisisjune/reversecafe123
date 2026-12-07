@@ -25,6 +25,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+#page-payroll .admin-header p { margin-top:.5rem;color:var(--text-muted); }
+#page-payroll .payroll-panel { display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1.25rem 0;padding:1.25rem; }
+#page-payroll .payroll-panel p,#page-payroll textarea { flex:1 0 100%; }
+#page-payroll .table-responsive { background:var(--bg-secondary);border-radius:1rem; }
+#page-payroll input,#page-payroll textarea,#salary-vault-dialog input { padding:.55rem;border:1px solid var(--border-color);border-radius:.5rem; }
+#salary-vault-dialog form { display:grid;gap:1rem; }
+</style>
 </head>
 
 <body>
@@ -1356,8 +1364,8 @@
 
                 <!-- Settings Page -->
                 <div class="page" id="page-payroll">
-                    <div class="admin-header"><h2>Penggajian Reverse Café</h2></div>
-                    <div class="reports-filters-card">
+                    <div class="admin-header"><div><h2>Penggajian Reverse Café</h2><p>Rekap bulanan berdasarkan absensi dan THP karyawan.</p></div><button class="btn-secondary" id="pay-vault">Buka master THP</button></div>
+                    <div class="reports-filters-card payroll-panel">
                         <label>Periode <input type="month" id="pay-month"></label>
                         <label>Target hari <input type="number" min="1" max="31" value="26" id="pay-target"></label>
                         <button type="button" class="btn-secondary" id="pay-load">Muat Absensi</button>
@@ -1616,9 +1624,9 @@
     <script src="js/jurnal.js"></script>
     <script src="js/cuti.js"></script>
     <script src="js/admin-dashboard.js"></script>
-    <script src="js/admin-employees.js"></script>
+    <script src="js/admin-employees.js?v=master-thp-1"></script>
     <script src="js/admin-reports.js?v=leave-actions-2"></script>
-    <script src="js/payroll.js"></script>
+    <script src="js/payroll.js?v=master-thp-1"></script>
     <script src="js/shift-schedule.js?v=jakarta-schedule-1"></script>
     <script src="js/settings.js"></script>
     <script src="js/mobile.js"></script>

@@ -173,6 +173,7 @@ const adminEmployees = {
                     <button class="btn-action edit" onclick="adminEmployees.editEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" title="Edit">
                         <i class="fas fa-edit"></i>
                     </button>
+                    <button type="button" class="btn-action view" onclick="payroll.openSalary(adminEmployees.getFilteredEmployees()[${start + index}])">THP</button>
                     <button class="btn-action delete" onclick="adminEmployees.deleteEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" title="Hapus">
                         <i class="fas fa-trash"></i>
                     </button>
@@ -228,6 +229,7 @@ const adminEmployees = {
                     <button class="btn-action edit" onclick="adminEmployees.editEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" style="flex: 1;">
                         <i class="fas fa-edit"></i> Edit
                     </button>
+                    <button type="button" class="btn-action view" onclick="payroll.openSalary(adminEmployees.getFilteredEmployees()[${start + index}])">THP</button>
                 </div>
             </div>
         `).join('');

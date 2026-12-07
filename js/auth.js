@@ -123,6 +123,7 @@ const auth = {
 
     handleLogout() {
         if (confirm('Apakah Anda yakin ingin logout?')) {
+            window.payroll?.lock();
             this.currentUser = null;
             storage.remove('session');
             storage.remove('currentPage');
