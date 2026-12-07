@@ -21,6 +21,7 @@ const adminEmployees = {
         }
 
         await this.loadEmployees();
+        this.updateDeptFilterOptions();
         this.bindEvents();
         this.renderTable();
         this.renderMobileCards();
@@ -115,7 +116,7 @@ const adminEmployees = {
                 emp.email.toLowerCase().includes(this.filters.search) ||
                 emp.position.toLowerCase().includes(this.filters.search);
 
-            const matchesDept = !this.filters.department || emp.department === this.filters.department;
+            const matchesDept = !this.filters.department || departmentKey(emp.department) === departmentKey(this.filters.department);
             const matchesStatus = !this.filters.status || emp.status === this.filters.status;
 
             return matchesSearch && matchesDept && matchesStatus;
@@ -338,10 +339,11 @@ const adminEmployees = {
         try {
             const result = await api.addEmployee(employeeData);
             if (result.success) {
-                this.employees.unshift(result.data);
+                if (result.data?.department) this.employees.unshift(result.data);
+                else await this.loadEmployees();
 
                 // Update dept filter options if new department
-                this.updateDeptFilterOptions(department);
+                this.updateDeptFilterOptions();
 
                 this.hideAddModal();
                 this.renderTable();
@@ -358,29 +360,8 @@ const adminEmployees = {
         }
     },
 
-    updateDeptFilterOptions(newDept) {
-        // Update filter dropdown
-        const deptFilter = document.getElementById('dept-filter');
-        if (deptFilter) {
-            const existingOptions = Array.from(deptFilter.options).map(opt => opt.value);
-            if (!existingOptions.includes(newDept)) {
-                const option = document.createElement('option');
-                option.value = newDept;
-                option.textContent = newDept;
-                deptFilter.appendChild(option);
-            }
-        }
-
-        // Update datalist in modal
-        const deptList = document.getElementById('dept-list');
-        if (deptList) {
-            const existingOptions = Array.from(deptList.options).map(opt => opt.value);
-            if (!existingOptions.includes(newDept)) {
-                const option = document.createElement('option');
-                option.value = newDept;
-                deptList.appendChild(option);
-            }
-        }
+    updateDeptFilterOptions() {
+        this.filters.department = syncDepartmentFilter('dept-filter', this.employees, this.filters.department, 'dept-list');
     },
 
     getRandomColor() {
@@ -402,8 +383,10 @@ const adminEmployees = {
     async deleteEmployee(id) {
         if (confirm('Apakah Anda yakin ingin menghapus karyawan ini?')) {
             try {
-                await api.deleteEmployee(id);
-                this.employees = this.employees.filter(e => e.id !== id);
+                const result = await api.deleteEmployee(id);
+                if (!result?.success) throw new Error(result?.error);
+                this.employees = this.employees.filter(e => String(e.id) !== String(id));
+                this.updateDeptFilterOptions();
                 this.renderTable();
                 this.renderMobileCards();
                 this.updatePaginationInfo();

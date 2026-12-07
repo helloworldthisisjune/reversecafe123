@@ -3,6 +3,29 @@
  * Utility functions and shared functionality
  */
 
+function departmentKey(value) {
+    return String(value ?? '').trim().toLocaleLowerCase('id');
+}
+
+function syncDepartmentFilter(selectId, employees, selected, listId) {
+    const names = new Map();
+    for (const employee of employees) {
+        const label = String(employee.department ?? '').trim();
+        const key = departmentKey(label);
+        if (key && !names.has(key)) names.set(key, label);
+    }
+    const labels = [...names.values()].sort((a, b) => a.localeCompare(b, 'id'));
+    const select = document.getElementById(selectId);
+    const value = names.get(departmentKey(selected)) || '';
+    if (select) {
+        select.replaceChildren(new Option('Semua Departemen', ''), ...labels.map(label => new Option(label, label)));
+        select.value = value;
+    }
+    const list = listId && document.getElementById(listId);
+    if (list) list.replaceChildren(...labels.map(label => new Option(label, label)));
+    return value;
+}
+
 // Storage Manager
 const storage = {
     get(key, defaultValue = null) {

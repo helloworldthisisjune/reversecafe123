@@ -126,15 +126,12 @@ const adminReports = {
 
     populateEmployeeFilter() {
         const employees = this.rawEmployees || [];
-        for (const [id, field, label, value] of [
-            ['jurnal-employee-filter', 'name', 'Semua Karyawan', this.filters.jurnal.employee],
-            ['report-dept-filter', 'department', 'Semua Departemen', this.filters.attendance.dept]
-        ]) {
-            const select = document.getElementById(id);
-            if (!select) continue;
-            const values = [...new Set(employees.map(emp => emp[field]).filter(Boolean))].sort();
-            select.replaceChildren(new Option(label, ''), ...values.map(v => new Option(v, v)));
-            select.value = value;
+        this.filters.attendance.dept = syncDepartmentFilter('report-dept-filter', employees, this.filters.attendance.dept);
+        const select = document.getElementById('jurnal-employee-filter');
+        if (select) {
+            const names = [...new Set(employees.map(emp => emp.name).filter(Boolean))].sort();
+            select.replaceChildren(new Option('Semua Karyawan', ''), ...names.map(name => new Option(name, name)));
+            select.value = this.filters.jurnal.employee;
         }
     },
 
@@ -286,7 +283,7 @@ const adminReports = {
             return { name: emp.name, department: emp.department, present: shifts.length, late, absent, total: shifts.length + absent, overtimeMinutes };
         });
         return rows.filter(row => {
-            const matchesDept = !this.filters.attendance.dept || row.department === this.filters.attendance.dept;
+            const matchesDept = !this.filters.attendance.dept || departmentKey(row.department) === departmentKey(this.filters.attendance.dept);
             const matchesStatus = !this.filters.attendance.status ||
                 (this.filters.attendance.status === 'present' && row.present > 0) ||
                 (this.filters.attendance.status === 'absent' && row.absent > 0) ||

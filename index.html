@@ -1040,11 +1040,6 @@
                                 <div class="filter-group">
                                     <select id="dept-filter">
                                         <option value="">Semua Departemen</option>
-                                        <option value="IT">IT</option>
-                                        <option value="HR">HR</option>
-                                        <option value="Finance">Finance</option>
-                                        <option value="Marketing">Marketing</option>
-                                        <option value="Operations">Operations</option>
                                     </select>
                                 </div>
                                 <div class="filter-group">
@@ -1106,10 +1101,6 @@
                                         id="attendance-month"></div>
                                 <div class="filter-group"><label>Departemen</label><select id="report-dept-filter">
                                         <option value="">Semua Departemen</option>
-                                        <option value="IT">IT</option>
-                                        <option value="HR">HR</option>
-                                        <option value="Finance">Finance</option>
-                                        <option value="Marketing">Marketing</option>
                                     </select></div>
                                 <div class="filter-group"><label>Status</label><select id="report-status-filter">
                                         <option value="">Semua</option>
@@ -1295,11 +1286,6 @@
                                     <label>Departemen</label>
                                     <select id="schedule-dept-filter">
                                         <option value="">Semua Departemen</option>
-                                        <option value="IT">IT</option>
-                                        <option value="HR">HR</option>
-                                        <option value="Finance">Finance</option>
-                                        <option value="Marketing">Marketing</option>
-                                        <option value="Operations">Operations</option>
                                     </select>
                                 </div>
                                 <div class="filter-group search-group">
@@ -1492,18 +1478,7 @@
                         <label for="emp-department">Departemen</label>
                         <input type="text" id="emp-department" list="dept-list"
                             placeholder="Pilih atau ketik departemen" required>
-                        <datalist id="dept-list">
-                            <option value="IT">
-                            <option value="HR">
-                            <option value="Finance">
-                            <option value="Marketing">
-                            <option value="Operations">
-                            <option value="Sales">
-                            <option value="Legal">
-                            <option value="Customer Service">
-                            <option value="Research & Development">
-                            <option value="Quality Assurance">
-                        </datalist>
+                        <datalist id="dept-list"></datalist>
                     </div>
                     <div class="form-group">
                         <label for="emp-position">Jabatan</label>

@@ -23,6 +23,7 @@ const shiftSchedule = {
         }
 
         await this.loadData();
+        this.filters.department = syncDepartmentFilter('schedule-dept-filter', this.employees, this.filters.department);
         this.bindEvents();
         this.renderTable();
         this.updateSummary();
@@ -174,7 +175,7 @@ const shiftSchedule = {
 
     getFilteredEmployees() {
         return this.employees.filter(emp => {
-            const matchDept = !this.filters.department || emp.department === this.filters.department;
+            const matchDept = !this.filters.department || departmentKey(emp.department) === departmentKey(this.filters.department);
             const matchSearch = !this.filters.search ||
                 emp.name.toLowerCase().includes(this.filters.search) ||
                 emp.email.toLowerCase().includes(this.filters.search);
