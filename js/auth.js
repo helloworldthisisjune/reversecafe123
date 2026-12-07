@@ -75,6 +75,7 @@ const auth = {
                 // Backend mode - user from API (Employees or Users sheet)
                 user = {
                     id: result.data.id,
+                    attendanceToken: result.data.attendanceToken || null,
                     email: result.data.email,
                     name: result.data.name,
                     role: result.data.role || 'employee',

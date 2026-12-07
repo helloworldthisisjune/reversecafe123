@@ -317,7 +317,7 @@ const faceRecognition = {
                 longitude: this.position.coords.longitude,
                 accuracy: this.position.coords.accuracy
             },
-            photo: this.canvas ? this.canvas.toDataURL('image/png') : null
+            photo: this.canvas ? (this.currentAction === 'izin' ? this.canvas.toDataURL('image/png') : this.canvas.toDataURL('image/jpeg', 0.78)) : null
         };
 
         this.submitting = true;
