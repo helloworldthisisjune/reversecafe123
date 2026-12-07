@@ -7,7 +7,7 @@ const router = {
     currentPage: 'dashboard',
     routes: ['dashboard', 'absensi', 'face-recognition', 'izin', 'jurnal', 'cuti', 
              'admin-dashboard', 'employees', 'attendance-reports', 'jurnal-reports', 
-             'leave-reports', 'shift-schedule', 'settings'],
+             'leave-reports', 'shift-schedule', 'payroll', 'settings'],
     
     init() {
         // Handle navigation clicks
@@ -54,7 +54,7 @@ const router = {
             absensi: 'Absensi',
             jurnal: 'Jurnal Kerja',
             cuti: 'Pengajuan Cuti',
-            'shift-schedule': 'Jadwal Shift',
+            'shift-schedule': 'Jadwal Shift', payroll: 'Penggajian',
             settings: 'Settings'
         };
         
@@ -132,6 +132,9 @@ const router = {
                 break;
             case 'leave-reports':
                 if (window.initLeaveReports) window.initLeaveReports();
+                break;
+            case 'payroll':
+                window.payroll.init();
                 break;
             case 'shift-schedule':
                 if (window.initShiftSchedule) window.initShiftSchedule();

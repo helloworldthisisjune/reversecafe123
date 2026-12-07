@@ -198,6 +198,7 @@
                                 <span>Rekap Cuti & Izin</span>
                             </a>
                         </li>
+                        <li class="nav-item" data-page="payroll"><i class="fas fa-wallet"></i><span>Penggajian</span></li>
                         <li class="nav-item" data-page="shift-schedule">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-calendar-alt"></i>
@@ -1354,6 +1355,25 @@
                 </div>
 
                 <!-- Settings Page -->
+                <div class="page" id="page-payroll">
+                    <div class="admin-header"><h2>Penggajian Reverse Café</h2></div>
+                    <div class="reports-filters-card">
+                        <label>Periode <input type="month" id="pay-month"></label>
+                        <label>Target hari <input type="number" min="1" max="31" value="26" id="pay-target"></label>
+                        <button type="button" class="btn-secondary" id="pay-load">Muat Absensi</button>
+                        <button type="button" class="btn-primary" id="pay-export" disabled>Unduh CSV</button>
+                        <p>Salin empat kolom dari rekap gaji dengan urutan ID karyawan, THP, OT/koreksi neto, carry-over. Pisahkan dengan tab. Hari dibayar di luar absensi dapat diisi setelah verifikasi cuti atau izin.</p>
+                        <textarea id="pay-import" rows="4" aria-label="Data THP, OT dan carry-over" style="width:100%"></textarea>
+                        <button type="button" id="pay-apply" class="btn-secondary">Terapkan Data Gaji</button>
+                        <p id="pay-status" role="status"></p>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="reports-table">
+                            <thead><tr><th>Karyawan</th><th>ID</th><th>Hadir</th><th>Pengajuan disetujui</th><th>Hari dibayar tambahan</th><th>THP</th><th>Gaji prorata</th><th>OT / Koreksi</th><th>Carry-over</th><th>Total</th></tr></thead>
+                            <tbody id="pay-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
                 <div class="page" id="page-settings">
                     <div class="settings-container">
                         <div class="settings-header">
@@ -1598,6 +1618,7 @@
     <script src="js/admin-dashboard.js"></script>
     <script src="js/admin-employees.js"></script>
     <script src="js/admin-reports.js?v=leave-actions-2"></script>
+    <script src="js/payroll.js"></script>
     <script src="js/shift-schedule.js?v=jakarta-schedule-1"></script>
     <script src="js/settings.js"></script>
     <script src="js/mobile.js"></script>
