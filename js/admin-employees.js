@@ -39,6 +39,8 @@ const adminEmployees = {
     },
 
     bindEvents() {
+        if (this.eventsBound) return;
+        this.eventsBound = true;
         // Search filter
         const searchInput = document.getElementById('employee-search');
         if (searchInput) {
@@ -142,36 +144,36 @@ const adminEmployees = {
             return;
         }
 
-        tbody.innerHTML = paginated.map(emp => `
+        tbody.innerHTML = paginated.map((emp, index) => `
             <tr>
                 <td>
                     <div class="employee-info">
                         <div class="employee-avatar">
-                            <img src="${getAvatarUrl(emp)}" alt="${emp.name}">
+                            <img src="${escapeText(getAvatarUrl(emp))}" alt="${escapeText(emp.name)}">
                         </div>
                         <div class="employee-details">
-                            <span class="employee-name">${emp.name}</span>
-                            <span class="employee-email">${emp.email}</span>
+                            <span class="employee-name">${escapeText(emp.name)}</span>
+                            <span class="employee-email">${escapeText(emp.email)}</span>
                         </div>
                     </div>
                 </td>
                 <td>EMP${String(emp.id).padStart(3, '0')}</td>
-                <td>${emp.department}</td>
-                <td>${emp.position}</td>
-                <td>${emp.shift}</td>
+                <td>${escapeText(emp.department)}</td>
+                <td>${escapeText(emp.position)}</td>
+                <td>${escapeText(emp.shift)}</td>
                 <td>
-                    <span class="status-badge ${emp.status}">
-                        ${this.getStatusLabel(emp.status)}
+                    <span class="status-badge ${escapeText(emp.status)}">
+                        ${escapeText(this.getStatusLabel(emp.status))}
                     </span>
                 </td>
                 <td>
-                    <button class="btn-action view" onclick="adminEmployees.viewEmployee(${emp.id})" title="Lihat">
+                    <button class="btn-action view" onclick="adminEmployees.viewEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" title="Lihat">
                         <i class="fas fa-eye"></i>
                     </button>
-                    <button class="btn-action edit" onclick="adminEmployees.editEmployee(${emp.id})" title="Edit">
+                    <button class="btn-action edit" onclick="adminEmployees.editEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" title="Edit">
                         <i class="fas fa-edit"></i>
                     </button>
-                    <button class="btn-action delete" onclick="adminEmployees.deleteEmployee(${emp.id})" title="Hapus">
+                    <button class="btn-action delete" onclick="adminEmployees.deleteEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" title="Hapus">
                         <i class="fas fa-trash"></i>
                     </button>
                 </td>
@@ -189,19 +191,19 @@ const adminEmployees = {
         const start = (this.currentPage - 1) * this.perPage;
         const paginated = filtered.slice(start, start + this.perPage);
 
-        container.innerHTML = paginated.map(emp => `
+        container.innerHTML = paginated.map((emp, index) => `
             <div class="mobile-card">
                 <div class="mobile-card-header">
                     <div class="employee-info">
                         <div class="employee-avatar">
-                            <img src="${getAvatarUrl(emp)}" alt="${emp.name}">
+                            <img src="${escapeText(getAvatarUrl(emp))}" alt="${escapeText(emp.name)}">
                         </div>
                         <div class="employee-details">
-                            <span class="employee-name">${emp.name}</span>
-                            <span class="employee-email">${emp.email}</span>
+                            <span class="employee-name">${escapeText(emp.name)}</span>
+                            <span class="employee-email">${escapeText(emp.email)}</span>
                         </div>
                     </div>
-                    <span class="status-badge ${emp.status}">${this.getStatusLabel(emp.status)}</span>
+                    <span class="status-badge ${escapeText(emp.status)}">${escapeText(this.getStatusLabel(emp.status))}</span>
                 </div>
                 <div class="mobile-card-row">
                     <span class="mobile-card-label">ID</span>
@@ -209,21 +211,21 @@ const adminEmployees = {
                 </div>
                 <div class="mobile-card-row">
                     <span class="mobile-card-label">Departemen</span>
-                    <span class="mobile-card-value">${emp.department}</span>
+                    <span class="mobile-card-value">${escapeText(emp.department)}</span>
                 </div>
                 <div class="mobile-card-row">
                     <span class="mobile-card-label">Jabatan</span>
-                    <span class="mobile-card-value">${emp.position}</span>
+                    <span class="mobile-card-value">${escapeText(emp.position)}</span>
                 </div>
                 <div class="mobile-card-row">
                     <span class="mobile-card-label">Shift</span>
-                    <span class="mobile-card-value">${emp.shift}</span>
+                    <span class="mobile-card-value">${escapeText(emp.shift)}</span>
                 </div>
                 <div style="margin-top: var(--spacing); display: flex; gap: var(--spacing-xs);">
-                    <button class="btn-action view" onclick="adminEmployees.viewEmployee(${emp.id})" style="flex: 1;">
+                    <button class="btn-action view" onclick="adminEmployees.viewEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" style="flex: 1;">
                         <i class="fas fa-eye"></i> Lihat
                     </button>
-                    <button class="btn-action edit" onclick="adminEmployees.editEmployee(${emp.id})" style="flex: 1;">
+                    <button class="btn-action edit" onclick="adminEmployees.editEmployee(adminEmployees.getFilteredEmployees()[${start + index}].id)" style="flex: 1;">
                         <i class="fas fa-edit"></i> Edit
                     </button>
                 </div>
@@ -291,7 +293,25 @@ const adminEmployees = {
         return labels[status] || status;
     },
 
-    showAddModal() {
+    showAddModal(employee = null) {
+        this.editingId = employee?.id ?? null;
+        const form = document.getElementById('form-add-employee');
+        form.reset();
+        document.querySelector('#modal-add-employee h3').textContent = employee ? 'Edit Karyawan' : 'Tambah Karyawan Baru';
+        const date = document.getElementById('emp-join-date');
+        date.required = !employee;
+        if (!employee) date.valueAsDate = new Date();
+        if (employee) {
+            for (const [field, value] of Object.entries({
+                name: employee.name, email: employee.email, department: employee.department,
+                position: employee.position, status: employee.status, shift: employee.shift,
+                'join-date': String(employee.joinDate || '').slice(0, 10)
+            })) {
+                const input = document.getElementById('emp-' + field);
+                if (input.tagName === 'SELECT' && value && !Array.from(input.options).some(o => o.value === value)) input.add(new Option(value, value));
+                input.value = value ?? '';
+            }
+        }
         const modal = document.getElementById('modal-add-employee');
         if (modal) {
             modal.style.display = 'flex';
@@ -337,12 +357,13 @@ const adminEmployees = {
         };
 
         try {
-            const result = await api.addEmployee(employeeData);
+            const editing = this.editingId != null;
+            if (editing) delete employeeData.avatar;
+            const result = editing
+                ? await api.updateEmployee(this.editingId, employeeData)
+                : await api.addEmployee(employeeData);
             if (result.success) {
-                if (result.data?.department) this.employees.unshift(result.data);
-                else await this.loadEmployees();
-
-                // Update dept filter options if new department
+                await this.loadEmployees();
                 this.updateDeptFilterOptions();
 
                 this.hideAddModal();
@@ -350,7 +371,7 @@ const adminEmployees = {
                 this.renderMobileCards();
                 this.updatePaginationInfo();
 
-                toast.success(`Karyawan ${name} berhasil ditambahkan!`);
+                toast.success(editing ? 'Perubahan karyawan tersimpan.' : 'Karyawan berhasil ditambahkan.');
             } else {
                 toast.error(result.error || 'Gagal menambahkan karyawan');
             }
@@ -372,12 +393,17 @@ const adminEmployees = {
     viewEmployee(id) {
         const emp = this.employees.find(e => e.id === id);
         if (emp) {
-            alert(`Detail Karyawan:\n\nNama: ${emp.name}\nEmail: ${emp.email}\nDepartemen: ${emp.department}\nJabatan: ${emp.position}\nShift: ${emp.shift}\nStatus: ${this.getStatusLabel(emp.status)}\nBergabung: ${emp.joinDate}`);
+            detailDialog.open('Detail Karyawan', [
+                ['Nama', emp.name], ['ID', emp.id], ['Email', emp.email], ['Departemen', emp.department],
+                ['Jabatan', emp.position], ['Shift', emp.shift], ['Status', this.getStatusLabel(emp.status)],
+                ['Tanggal bergabung', emp.joinDate]
+            ]);
         }
     },
 
     editEmployee(id) {
-        toast.info('Fitur edit karyawan akan segera hadir');
+        const emp = this.employees.find(e => e.id === id);
+        if (emp && auth.isAdmin()) this.showAddModal(emp);
     },
 
     async deleteEmployee(id) {

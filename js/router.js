@@ -48,6 +48,9 @@ const router = {
         // Update page title
         const titles = {
             dashboard: 'Dashboard',
+            'admin-dashboard': 'Dashboard Admin', employees: 'Data Karyawan',
+            'leave-reports': 'Rekap Cuti & Izin', 'attendance-reports': 'Rekap Absensi',
+            'jurnal-reports': 'Rekap Jurnal', izin: 'Pengajuan Izin', 'face-recognition': 'Verifikasi',
             absensi: 'Absensi',
             jurnal: 'Jurnal Kerja',
             cuti: 'Pengajuan Cuti',

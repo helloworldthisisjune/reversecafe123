@@ -76,8 +76,8 @@ const adminDashboard = {
         const absentToday = Math.max(0, totalEmployees - presentToday - onLeave);
 
         // Count pending requests
-        const pendingLeaves = this.leaves.filter(l => l.status === 'pending').length;
-        const pendingIzin = this.izin.filter(i => i.status === 'pending').length;
+        const pendingLeaves = this.leaves.filter(l => String(l.status).trim().toLowerCase() === 'pending').length;
+        const pendingIzin = this.izin.filter(i => String(i.status).trim().toLowerCase() === 'pending').length;
         const totalPending = pendingLeaves + pendingIzin;
 
         // Update DOM
@@ -121,7 +121,7 @@ const adminDashboard = {
         requestAnimationFrame(animate);
     },
 
-    renderRecentActivity() {
+    renderRecentActivity(showAll = false) {
         const container = document.getElementById('admin-recent-activity');
         if (!container) return;
 
@@ -137,7 +137,7 @@ const adminDashboard = {
                 const clock = String(row[field] || '').replaceAll('.', ':');
                 if (/^\d{2}:\d{2}(:\d{2})?$/.test(clock)) {
                     let time = Date.parse(String(row.date).slice(0, 10) + 'T' + clock + '+07:00');
-                    if (field === 'clockOut' && row.clockIn && clock.slice(0, 5) < String(row.clockIn).replaceAll('.', ':').slice(0, 5)) {
+                    if (field === 'clockOut' && row.clockIn && clock.slice(0, 5) < String(row.clockIn).replaceAll('.', ':').slice(0, showAll ? activities.length : 5)) {
                         time += 86400000;
                     }
                     if (Number.isFinite(time)) add(row, action, new Date(time).toISOString());
@@ -147,13 +147,22 @@ const adminDashboard = {
         for (const row of this.leaves) add(row, 'Mengajukan cuti', row.appliedAt);
         for (const row of this.izin) add(row, 'Mengajukan izin', row.appliedAt);
 
+        const allButton = document.querySelector('#page-admin-dashboard .view-all');
+        if (allButton) {
+            allButton.hidden = activities.length <= 5;
+            allButton.textContent = showAll ? 'Ringkas' : 'Lihat Semua';
+            allButton.onclick = event => {
+                event.preventDefault();
+                this.renderRecentActivity(!showAll);
+            };
+        }
         container.replaceChildren();
         if (!activities.length) {
             container.textContent = this.loadFailed ? 'Aktivitas belum berhasil dimuat.' : 'Belum ada aktivitas tercatat.';
             return;
         }
         const format = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
-        for (const { employee, action, time } of activities.sort((a, b) => b.time - a.time).slice(0, 5)) {
+        for (const { employee, action, time } of activities.sort((a, b) => b.time - a.time).slice(0, showAll ? activities.length : 5)) {
             const item = document.createElement('div');
             item.className = 'activity-item';
             item.innerHTML = '<div class="activity-avatar"><img alt=""></div><div class="activity-content"><p class="activity-text"></p><span class="activity-time"></span></div>';

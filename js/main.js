@@ -3,6 +3,62 @@
  * Utility functions and shared functionality
  */
 
+function escapeText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+const detailDialog = {
+    open(title, fields, actions = [], photo) {
+        document.getElementById('record-detail')?.close();
+        const dialog = document.createElement('dialog');
+        dialog.id = 'record-detail';
+        dialog.className = 'modal-container record-detail';
+        dialog.setAttribute('aria-labelledby', 'record-title');
+        const heading = document.createElement('h3');
+        heading.id = 'record-title';
+        heading.textContent = title;
+        dialog.append(heading);
+        const list = document.createElement('dl');
+        for (const [label, value] of fields) {
+            const term = document.createElement('dt');
+            const desc = document.createElement('dd');
+            term.textContent = label;
+            desc.textContent = value ?? '—';
+            list.append(term, desc);
+        }
+        dialog.append(list);
+        if (photo && /^(https:\/\/|data:image\/(?:png|jpeg|webp);base64,)/i.test(photo)) {
+            const image = document.createElement('img');
+            image.src = photo;
+            image.alt = 'Foto lampiran';
+            dialog.append(image);
+        }
+        const footer = document.createElement('div');
+        footer.className = 'modal-actions';
+        for (const [label, handler] of [...actions, ['Tutup', () => dialog.close()]]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = label === 'Tutup' ? 'btn-secondary' : 'btn-primary';
+            button.textContent = label;
+            button.onclick = () => handler(dialog);
+            footer.append(button);
+        }
+        dialog.append(footer);
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        document.body.append(dialog);
+        dialog.showModal();
+        return dialog;
+    },
+
+    journal(row, actions = []) {
+        this.open('Detail Jurnal', [
+            ['Tanggal', row.date], ['Karyawan', row.name || auth.getCurrentUser()?.name],
+            ['Tugas', row.tasks], ['Pencapaian', row.achievements], ['Kendala', row.obstacles],
+            ['Rencana', row.plan]
+        ], actions, row.photo);
+    }
+};
+
 function departmentKey(value) {
     return String(value ?? '').trim().toLocaleLowerCase('id');
 }

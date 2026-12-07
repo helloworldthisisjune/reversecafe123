@@ -297,3 +297,10 @@
     }
 }
 
+
+.record-detail { margin: auto; border: 0; padding: 1.5rem; max-width: min(600px, 94vw); color: var(--text-primary); }
+.record-detail::backdrop { background: rgba(0,0,0,.5); }
+.record-detail dt { font-weight: 600; margin-top: .85rem; }
+.record-detail dd { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-detail img { max-width: 100%; max-height: 55vh; object-fit: contain; }
+.record-detail .modal-actions { flex-wrap: wrap; }
