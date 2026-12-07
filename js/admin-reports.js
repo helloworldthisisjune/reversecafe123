@@ -46,12 +46,13 @@ const adminReports = {
             return;
         }
 
-        await this.loadData();
+        await this.loadData(true);
         this.bindLeaveEvents();
         this.renderLeaveReports();
     },
 
-    async loadData() {
+    async loadData(leaveOnly = false) {
+        const unused = { success: true, data: [] };
         let employees = [];
         let jurnals = [];
         let leaves = [];
@@ -61,10 +62,10 @@ const adminReports = {
         try {
             const [empResult, jurnalResult, leaveResult, izinResult, attResult] = await Promise.all([
                 api.getEmployees(),
-                api.getAllJournals(),
+                leaveOnly ? unused : api.getAllJournals(),
                 api.getAllLeaves(),
                 api.getAllIzin(),
-                api.getAllAttendance()
+                leaveOnly ? unused : api.getAllAttendance()
             ]);
             if (![empResult, jurnalResult, leaveResult, izinResult, attResult].every(r => r?.success)) {
                 throw new Error('Sebagian data laporan belum berhasil dimuat. Buka kembali halaman laporan.');
@@ -117,10 +118,10 @@ const adminReports = {
         const lastDay = Date.parse(start) + (duration - 1) * 86400000;
         const end = String(entry.endDate || (Number.isFinite(lastDay) ? new Date(lastDay).toISOString() : start)).slice(0, 10);
         return {
-            userId: entry.userId, category, start, end,
+            id: entry.id, userId: entry.userId, category, start, end,
             name: employee.name, department: employee.department,
             type: entry.typeLabel || category, dates: start === end ? start : start + ' - ' + end,
-            duration, reason: entry.reason, status: entry.status
+            duration, reason: entry.reason, status: String(entry.status || '').trim().toLowerCase()
         };
     },
 
@@ -280,7 +281,7 @@ const adminReports = {
                 const elapsed = minutes(shift.clockOut) - minutes(shift.overtimeStart);
                 if (Number.isFinite(elapsed)) overtimeMinutes += (elapsed + 1440) % 1440;
             }
-            return { name: emp.name, department: emp.department, present: shifts.length, late, absent, total: shifts.length + absent, overtimeMinutes };
+            return { userId: emp.id, name: emp.name, department: emp.department, present: shifts.length, late, absent, total: shifts.length + absent, overtimeMinutes };
         });
         return rows.filter(row => {
             const matchesDept = !this.filters.attendance.dept || departmentKey(row.department) === departmentKey(this.filters.attendance.dept);
@@ -316,23 +317,23 @@ const adminReports = {
 
         const data = this.getFilteredAttendance();
 
-        tbody.innerHTML = data.map(row => `
+        tbody.innerHTML = data.map((row, index) => `
             <tr>
                 <td>
                     <div class="employee-info">
                         <div class="employee-details">
-                            <span class="employee-name">${row.name}</span>
+                            <span class="employee-name">${escapeText(row.name)}</span>
                         </div>
                     </div>
                 </td>
-                <td>${row.department}</td>
+                <td>${escapeText(row.department)}</td>
                 <td class="text-center" style="color: var(--color-success); font-weight: 600;">${row.present}</td>
                 <td class="text-center" style="color: var(--color-warning); font-weight: 600;">${row.late}</td>
                 <td class="text-center" style="color: var(--color-danger); font-weight: 600;">${row.absent}</td>
                 <td class="text-center">${row.total}</td>
                 <td class="text-center">${row.overtimeMinutes}</td>
                 <td>
-                    <button class="btn-action view" onclick="adminReports.viewDetail('${row.name}')">
+                    <button class="btn-action view" onclick="adminReports.viewDetail(${index})">
                         <i class="fas fa-eye"></i>
                     </button>
                 </td>
@@ -342,11 +343,11 @@ const adminReports = {
         // Render mobile cards
         const mobileContainer = document.getElementById('attendance-mobile-cards');
         if (mobileContainer) {
-            mobileContainer.innerHTML = data.map(row => `
+            mobileContainer.innerHTML = data.map((row, index) => `
                 <div class="mobile-card">
                     <div class="mobile-card-header">
-                        <span class="mobile-card-title">${row.name}</span>
-                        <span style="font-size: var(--font-size-xs); color: var(--text-muted);">${row.department}</span>
+                        <button class="btn-secondary" onclick="adminReports.viewDetail(${index})">${escapeText(row.name)} · Detail</button>
+                        <span style="font-size: var(--font-size-xs); color: var(--text-muted);">${escapeText(row.department)}</span>
                     </div>
                     <div class="mobile-card-row">
                         <span class="mobile-card-label">Hadir</span>
@@ -377,30 +378,40 @@ const adminReports = {
 
         const data = this.getFilteredJurnal();
 
-        tbody.innerHTML = data.map(row => `
+        tbody.innerHTML = data.map((row, index) => `
             <tr>
-                <td>${row.date}</td>
-                <td>${row.name}</td>
-                <td>${row.department}</td>
-                <td>${row.tasks.substring(0, 30)}${row.tasks.length > 30 ? '...' : ''}</td>
+                <td>${escapeText(row.date)}</td>
+                <td>${escapeText(row.name)}</td>
+                <td>${escapeText(row.department)}</td>
+                <td>${escapeText(row.tasks.substring(0, 30))}${row.tasks.length > 30 ? '...' : ''}</td>
                 <td>
                     ${row.photo ?
-                `<img src="${row.photo}" class="jurnal-thumbnail" onclick="adminReports.viewPhoto('${row.photo}')" title="Klik untuk melihat">` :
+                `<button type="button" class="btn-secondary" onclick="adminReports.viewJurnalDetail(${index})">Lihat foto</button>` :
                 '<span class="no-photo-cell">-</span>'
             }
                 </td>
                 <td>
-                    <span class="status-badge ${row.status}">
+                    <span class="status-badge ${escapeText(row.status)}">
                         ${row.status === 'filled' ? 'Terisi' : 'Kosong'}
                     </span>
                 </td>
                 <td>
-                    <button class="btn-action view" onclick="adminReports.viewJurnalDetail('${row.name}', '${row.date}')">
+                    <button class="btn-action view" onclick="adminReports.viewJurnalDetail(${index})">
                         <i class="fas fa-eye"></i>
                     </button>
                 </td>
             </tr>
         `).join('');
+        const cards = document.getElementById('jurnal-mobile-cards');
+        if (cards) {
+            cards.replaceChildren(...data.map((row, index) => {
+                const button = document.createElement('button');
+                button.className = 'mobile-card';
+                button.textContent = [row.name, row.dates || row.date, row.status, 'Lihat detail'].join(' · ');
+                button.onclick = () => this.viewJurnalDetail(index);
+                return button;
+            }));
+        }
     },
 
     renderLeaveReports() {
@@ -408,32 +419,45 @@ const adminReports = {
         if (!tbody) return;
 
         const data = this.getFilteredLeave();
+        if (!data.length) {
+            tbody.innerHTML = '<tr><td colspan="8">Tidak ada pengajuan pada filter ini.</td></tr>';
+        }
         const statusLabels = {
             'pending': 'Menunggu',
             'approved': 'Disetujui',
             'rejected': 'Ditolak'
         };
 
-        tbody.innerHTML = data.map(row => `
+        if (data.length) tbody.innerHTML = data.map((row, index) => `
             <tr>
-                <td>${row.name}</td>
-                <td>${row.department}</td>
-                <td>${row.type}</td>
-                <td>${row.dates}</td>
-                <td>${row.duration} hari</td>
-                <td>${row.reason}</td>
+                <td>${escapeText(row.name)}</td>
+                <td>${escapeText(row.department)}</td>
+                <td>${escapeText(row.type)}</td>
+                <td>${escapeText(row.dates)}</td>
+                <td>${escapeText(row.duration)} hari</td>
+                <td>${escapeText(row.reason)}</td>
                 <td>
-                    <span class="status-badge ${row.status}">
+                    <span class="status-badge ${escapeText(row.status)}">
                         ${statusLabels[row.status]}
                     </span>
                 </td>
                 <td>
-                    <button class="btn-action view" onclick="adminReports.viewLeaveDetail('${row.name}')">
+                    <button class="btn-action view" onclick="adminReports.viewLeaveDetail(${index})">
                         <i class="fas fa-eye"></i>
                     </button>
                 </td>
             </tr>
         `).join('');
+        const cards = document.getElementById('leave-mobile-cards');
+        if (cards) {
+            cards.replaceChildren(...data.map((row, index) => {
+                const button = document.createElement('button');
+                button.className = 'mobile-card';
+                button.textContent = [row.name, row.dates || row.date, row.status, 'Lihat detail'].join(' · ');
+                button.onclick = () => this.viewLeaveDetail(index);
+                return button;
+            }));
+        }
     },
 
     exportToExcel(type) {
@@ -497,80 +521,68 @@ const adminReports = {
         window.print();
     },
 
-    viewDetail(name) {
-        toast.info(`Detail untuk ${name} akan ditampilkan`);
-    },
-
-    viewJurnalDetail(name, date) {
-        const jurnal = this.jurnalData.find(j => j.name === name && j.date === date);
-        if (!jurnal) {
-            toast.error('Data jurnal tidak ditemukan');
-            return;
+    viewDetail(index) {
+        const row = this.getFilteredAttendance()[index];
+        if (!row) return;
+        const month = this.filters.attendance.month;
+        const fields = [['Karyawan', row.name], ['Periode', month || 'Semua periode'], ['Total lembur', row.overtimeMinutes + ' menit']];
+        for (const record of this.rawAttendance.filter(r => String(r.userId) === String(row.userId) && (!month || String(r.date).startsWith(month)))) {
+            fields.push([record.date, 'Masuk ' + (record.clockIn || '—') + ' · Pulang ' + (record.clockOut || '—') + ' · Mulai lembur ' + (record.overtimeStart || '—')]);
         }
-
-        const photoHtml = jurnal.photo ? `
-            <div class="detail-photo-section">
-                <label>Foto Lampiran:</label>
-                <img src="${jurnal.photo}" alt="Foto jurnal" class="jurnal-photo-preview" onclick="window.open('${jurnal.photo}', '_blank')">
-            </div>
-        ` : '<div class="detail-photo-section"><label>Foto Lampiran:</label><p class="no-photo">Tidak ada foto</p></div>';
-
-        const content = `
-            <div class="jurnal-detail-content">
-                <div class="detail-row">
-                    <label>Nama:</label>
-                    <p>${jurnal.name}</p>
-                </div>
-                <div class="detail-row">
-                    <label>Departemen:</label>
-                    <p>${jurnal.department}</p>
-                </div>
-                <div class="detail-row">
-                    <label>Tanggal:</label>
-                    <p>${dateTime.formatDate(new Date(jurnal.date), 'long')}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Tugas:</label>
-                    <p>${jurnal.tasks.replace(/\n/g, '<br>')}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Pencapaian:</label>
-                    <p>${jurnal.achievements.replace(/\n/g, '<br>')}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Kendala:</label>
-                    <p>${jurnal.obstacles.replace(/\n/g, '<br>')}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Rencana:</label>
-                    <p>${jurnal.plan.replace(/\n/g, '<br>')}</p>
-                </div>
-                ${photoHtml}
-            </div>
-        `;
-
-        modal.show('Detail Jurnal', content, [
-            { label: 'Tutup', class: 'btn-secondary', onClick: () => modal.close() }
-        ]);
+        detailDialog.open('Detail Absensi', fields);
     },
 
-    viewPhoto(photoUrl) {
-        if (!photoUrl) return;
-
-        const content = `
-            <div class="photo-viewer-modal">
-                <img src="${photoUrl}" alt="Foto jurnal" class="full-photo">
-            </div>
-        `;
-
-        modal.show('Foto Lampiran', content, [
-            { label: 'Tutup', class: 'btn-secondary', onClick: () => modal.close() },
-            { label: 'Buka di Tab Baru', class: 'btn-primary', onClick: () => window.open(photoUrl, '_blank') }
-        ]);
+    viewJurnalDetail(index) {
+        const row = this.getFilteredJurnal()[index];
+        if (row) detailDialog.journal(row);
     },
 
-    viewLeaveDetail(name) {
-        toast.info(`Detail cuti/izin ${name}`);
+    openPending() {
+        if (!auth.isAdmin()) return;
+        this.filters.leave = { month: '', type: '', status: 'pending' };
+        for (const [id, value] of [['leave-month', ''], ['leave-type-filter', ''], ['leave-status-filter', 'pending']]) {
+            document.getElementById(id).value = value;
+        }
+        router.navigate('leave-reports');
+    },
+
+    viewLeaveDetail(index) {
+        const row = this.getFilteredLeave()[index];
+        if (!row || !auth.isAdmin()) return;
+        const actions = [];
+        if (row.status === 'pending' && row.id != null && row.id !== '') {
+            actions.push(['Setujui', dialog => this.decide(row, true, dialog)], ['Tolak', dialog => this.decide(row, false, dialog)]);
+        }
+        detailDialog.open('Detail Pengajuan', [
+            ['Karyawan', row.name], ['Departemen', row.department], ['Jenis', row.type], ['Tanggal', row.dates],
+            ['Durasi', row.duration + ' hari'], ['Alasan', row.reason], ['Status', row.status]
+        ], actions);
+    },
+
+    async decide(row, approve, dialog) {
+        if (!auth.isAdmin() || this.deciding || row.status !== 'pending' || row.id == null || row.id === '') return;
+        if (!confirm((approve ? 'Setujui' : 'Tolak') + ' pengajuan ' + row.name + ' untuk ' + row.dates + '?')) return;
+        this.deciding = true;
+        const buttons = dialog.querySelectorAll('button');
+        buttons.forEach(b => b.disabled = true);
+        try {
+            const action = (approve ? 'approve' : 'reject') + (row.category === 'cuti' ? 'Leave' : 'Izin');
+            const result = await api[action](row.id);
+            if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
+            await this.loadData(true);
+            this.renderLeaveReports();
+            dialog.close();
+            const saved = this.leaveData.find(item => item.category === row.category && String(item.id) === String(row.id));
+            if (saved?.status !== (approve ? 'approved' : 'rejected')) {
+                throw new Error('Status terbaru belum terkonfirmasi. Periksa kembali rekap sebelum mengulang.');
+            }
+            toast.success(approve ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
+        } catch (error) {
+            toast.error(error.message || 'Pengajuan gagal diproses.');
+        } finally {
+            this.deciding = false;
+            buttons.forEach(b => b.disabled = false);
+        }
     }
 };
 

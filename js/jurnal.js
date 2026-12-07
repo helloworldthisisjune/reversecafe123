@@ -430,41 +430,10 @@ const jurnal = {
         const jurnal = this.jurnals.find(j => j.date === date);
         if (!jurnal) return;
 
-        // Create modal content
-        const photoHtml = jurnal.photo ? `
-            <div class="detail-photo">
-                <label>Foto Lampiran:</label>
-                <img src="${jurnal.photo}" alt="Foto jurnal" onclick="window.open('${jurnal.photo}', '_blank')">
-            </div>
-        ` : '';
-
-        const modalContent = `
-            <div class="jurnal-detail-modal">
-                <h3>Detail Jurnal - ${dateTime.formatDate(new Date(date), 'long')}</h3>
-                <div class="detail-section">
-                    <label>Tugas:</label>
-                    <p>${jurnal.tasks?.replace(/\n/g, '<br>') || '-'}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Pencapaian:</label>
-                    <p>${jurnal.achievements?.replace(/\n/g, '<br>') || '-'}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Kendala:</label>
-                    <p>${jurnal.obstacles?.replace(/\n/g, '<br>') || '-'}</p>
-                </div>
-                <div class="detail-section">
-                    <label>Rencana:</label>
-                    <p>${jurnal.plan?.replace(/\n/g, '<br>') || '-'}</p>
-                </div>
-                ${photoHtml}
-            </div>
-        `;
-
-        modal.show('Detail Jurnal', modalContent, [
-            { label: 'Tutup', class: 'btn-secondary', onClick: () => modal.close() },
-            { label: 'Edit', class: 'btn-primary', onClick: () => { modal.close(); this.editJurnal(date); } }
-        ]);
+        detailDialog.journal(jurnal, [['Edit', dialog => {
+            dialog.close();
+            this.editJurnal(date);
+        }]]);
     },
 
     editJurnal(date) {

@@ -312,7 +312,8 @@ const izin = {
         if (!auth.isAdmin()) return;
 
         try {
-            await api.approveIzin(id);
+            const result = await api.approveIzin(id);
+            if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
             const izin = this.izinData.find(i => i.id === id);
             if (izin) { izin.status = 'approved'; }
             this.renderIzinList();
@@ -320,6 +321,7 @@ const izin = {
             toast.success('Pengajuan izin disetujui');
         } catch (error) {
             console.error('Error approving izin:', error);
+            toast.error(error.message || 'Keputusan belum tersimpan.');
         }
     },
 
@@ -327,7 +329,8 @@ const izin = {
         if (!auth.isAdmin()) return;
 
         try {
-            await api.rejectIzin(id);
+            const result = await api.rejectIzin(id);
+            if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
             const izin = this.izinData.find(i => i.id === id);
             if (izin) { izin.status = 'rejected'; }
             this.renderIzinList();
@@ -335,6 +338,7 @@ const izin = {
             toast.info('Pengajuan izin ditolak');
         } catch (error) {
             console.error('Error rejecting izin:', error);
+            toast.error(error.message || 'Keputusan belum tersimpan.');
         }
     }
 };

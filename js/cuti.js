@@ -261,7 +261,8 @@ const cuti = {
         }
 
         try {
-            await api.approveLeave(id);
+            const result = await api.approveLeave(id);
+            if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
             const leave = this.leaves.find(l => l.id === id);
             if (leave) { leave.status = 'approved'; }
             this.renderLeaveList();
@@ -269,6 +270,7 @@ const cuti = {
             toast.success('Pengajuan cuti disetujui!');
         } catch (error) {
             console.error('Error approving leave:', error);
+            toast.error(error.message || 'Keputusan belum tersimpan.');
         }
     },
 
@@ -279,7 +281,8 @@ const cuti = {
         }
 
         try {
-            await api.rejectLeave(id);
+            const result = await api.rejectLeave(id);
+            if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
             const leave = this.leaves.find(l => l.id === id);
             if (leave) {
                 leave.status = 'rejected';
@@ -296,6 +299,7 @@ const cuti = {
             toast.info('Pengajuan cuti ditolak!');
         } catch (error) {
             console.error('Error rejecting leave:', error);
+            toast.error(error.message || 'Keputusan belum tersimpan.');
         }
     }
 };

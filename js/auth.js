@@ -148,7 +148,7 @@ const auth = {
             const adminMenu = document.getElementById('admin-menu-nav');
             const bottomNav = document.getElementById('bottom-nav');
 
-            if (this.currentUser && this.currentUser.role === 'admin') {
+            if (this.isAdmin()) {
                 // Show admin menu, hide employee menu
                 if (employeeMenu) employeeMenu.classList.add('hidden');
                 if (adminMenu) adminMenu.classList.remove('hidden');
@@ -197,7 +197,7 @@ const auth = {
         const welcomeNameEl = document.getElementById('welcome-name');
 
         if (userNameEl) userNameEl.textContent = this.currentUser.name;
-        if (userRoleEl) userRoleEl.textContent = this.currentUser.role === 'admin' ? 'Administrator' : 'Karyawan';
+        if (userRoleEl) userRoleEl.textContent = this.isAdmin() ? 'Administrator' : 'Karyawan';
         if (userAvatarEl) userAvatarEl.src = getAvatarUrl(this.currentUser);
         if (welcomeNameEl) welcomeNameEl.textContent = this.currentUser.name.split(' ')[0];
     },
@@ -213,11 +213,11 @@ const auth = {
         document.getElementById('profile-avatar').src = getAvatarUrl(user);
         document.getElementById('profile-name').textContent = user.name || '-';
         document.getElementById('profile-email').textContent = user.email || '-';
-        document.getElementById('profile-role').textContent = user.role === 'admin' ? 'Administrator' : 'Karyawan';
+        document.getElementById('profile-role').textContent = this.isAdmin() ? 'Administrator' : 'Karyawan';
 
         // Employee-specific fields
         const empFields = document.getElementById('profile-employee-fields');
-        if (user.role === 'karyawan' || user.role !== 'admin') {
+        if (!this.isAdmin()) {
             // Fetch profile from backend
             try {
                 const result = await api.getEmployeeProfile(user.id);
@@ -297,7 +297,7 @@ const auth = {
     },
 
     isAdmin() {
-        return this.currentUser && this.currentUser.role === 'admin';
+        return ['admin', 'superadmin'].includes(String(this.currentUser?.role || '').toLowerCase().replace(/[\s_-]/g, ''));
     },
 
     getCurrentUser() {
