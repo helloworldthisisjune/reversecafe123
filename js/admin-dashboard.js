@@ -29,16 +29,21 @@ const adminDashboard = {
                 api.getAllLeaves(),
                 api.getAllIzin()
             ]);
+            if (![empResult, attResult, leaveResult, izinResult].every(r => r?.success)) {
+                throw new Error('Data dashboard belum berhasil dimuat');
+            }
+            this.loadFailed = false;
             this.employees = empResult.data || [];
             this.attendance = attResult.data || [];
             this.leaves = leaveResult.data || [];
             this.izin = izinResult.data || [];
         } catch (error) {
             console.error('Error loading admin data:', error);
-            this.employees = storage.get('admin_employees', []);
-            this.attendance = storage.get('attendance', []);
-            this.leaves = storage.get('leaves', []);
-            this.izin = storage.get('izin', []);
+            this.loadFailed = true;
+            this.employees = [];
+            this.attendance = [];
+            this.leaves = [];
+            this.izin = [];
         }
     },
 
@@ -120,25 +125,43 @@ const adminDashboard = {
         const container = document.getElementById('admin-recent-activity');
         if (!container) return;
 
-        const activities = [
-            { user: 'Ahmad Rizky', action: 'Clock In', time: '5 menit yang lalu', avatar: 'https://ui-avatars.com/api/?name=Ahmad&background=3B82F6&color=fff' },
-            { user: 'Budi Santoso', action: 'Mengajukan Cuti', time: '15 menit yang lalu', avatar: 'https://ui-avatars.com/api/?name=Budi&background=10B981&color=fff' },
-            { user: 'Citra Dewi', action: 'Mengisi Jurnal', time: '30 menit yang lalu', avatar: 'https://ui-avatars.com/api/?name=Citra&background=F59E0B&color=fff' },
-            { user: 'Dedi Pratama', action: 'Clock Out', time: '1 jam yang lalu', avatar: 'https://ui-avatars.com/api/?name=Dedi&background=EF4444&color=fff' },
-            { user: 'Eka Putri', action: 'Izin Sakit', time: '2 jam yang lalu', avatar: 'https://ui-avatars.com/api/?name=Eka&background=8B5CF6&color=fff' }
-        ];
+        const directory = new Map(this.employees.map(employee => [String(employee.id), employee]));
+        const activities = [];
+        const add = (record, action, date) => {
+            const employee = directory.get(String(record.userId));
+            const time = Date.parse(date);
+            if (employee && Number.isFinite(time)) activities.push({ employee, action, time });
+        };
+        for (const row of this.attendance) {
+            for (const [field, action] of [['clockIn', 'Clock In'], ['clockOut', 'Clock Out']]) {
+                const clock = String(row[field] || '').replaceAll('.', ':');
+                if (/^\d{2}:\d{2}(:\d{2})?$/.test(clock)) {
+                    let time = Date.parse(String(row.date).slice(0, 10) + 'T' + clock + '+07:00');
+                    if (field === 'clockOut' && row.clockIn && clock.slice(0, 5) < String(row.clockIn).replaceAll('.', ':').slice(0, 5)) {
+                        time += 86400000;
+                    }
+                    if (Number.isFinite(time)) add(row, action, new Date(time).toISOString());
+                }
+            }
+        }
+        for (const row of this.leaves) add(row, 'Mengajukan cuti', row.appliedAt);
+        for (const row of this.izin) add(row, 'Mengajukan izin', row.appliedAt);
 
-        container.innerHTML = activities.map(act => `
-            <div class="activity-item">
-                <div class="activity-avatar">
-                    <img src="${getAvatarUrl(act)}" alt="${act.user}">
-                </div>
-                <div class="activity-content">
-                    <p class="activity-text"><strong>${act.user}</strong> ${act.action}</p>
-                    <span class="activity-time">${act.time}</span>
-                </div>
-            </div>
-        `).join('');
+        container.replaceChildren();
+        if (!activities.length) {
+            container.textContent = this.loadFailed ? 'Aktivitas belum berhasil dimuat.' : 'Belum ada aktivitas tercatat.';
+            return;
+        }
+        const format = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+        for (const { employee, action, time } of activities.sort((a, b) => b.time - a.time).slice(0, 5)) {
+            const item = document.createElement('div');
+            item.className = 'activity-item';
+            item.innerHTML = '<div class="activity-avatar"><img alt=""></div><div class="activity-content"><p class="activity-text"></p><span class="activity-time"></span></div>';
+            item.querySelector('img').src = getAvatarUrl(employee);
+            item.querySelector('p').textContent = employee.name + ' · ' + action;
+            item.querySelector('span').textContent = format.format(time) + ' WIB';
+            container.appendChild(item);
+        }
     },
 
     renderOnlineUsers() {

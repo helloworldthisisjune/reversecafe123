@@ -61,7 +61,7 @@ const shiftSchedule = {
             }
         } catch (error) {
             console.error('Error loading schedule data:', error);
-            this.employees = storage.get('admin_employees', []);
+            this.employees = [];
             this.shifts = storage.get('shifts', []);
             this.scheduleData = storage.get('shift_schedule', {});
         }

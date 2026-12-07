@@ -33,7 +33,7 @@ const adminEmployees = {
             this.employees = result.data || [];
         } catch (error) {
             console.error('Error loading employees:', error);
-            this.employees = storage.get('admin_employees', []);
+            this.employees = [];
         }
     },
 
