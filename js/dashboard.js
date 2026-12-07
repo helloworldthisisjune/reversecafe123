@@ -4,7 +4,7 @@
  */
 
 const dashboard = {
-    initialized: false,
+    refreshBound: false,
     attendanceData: [],
 
     async init() {
@@ -16,7 +16,12 @@ const dashboard = {
         this.updateSessionInfo();
         this.updateProgressBar();
 
-        this.initialized = true;
+        if (!this.refreshBound) {
+            window.addEventListener('focus', () => {
+                if (router.currentPage === 'dashboard' && auth.isLoggedIn() && !auth.isAdmin()) this.init();
+            });
+            this.refreshBound = true;
+        }
     },
 
     async loadData() {
@@ -83,11 +88,14 @@ const dashboard = {
 
         // Update shift info
         const user = auth.getCurrentUser();
-        const currentShiftName = scheduledShift(this.scheduleSettings, this.profile?.id || user?.id, dateTime.getLocalDate()) || this.profile?.shift || user?.shift || '';
+        const currentShiftName = scheduledShift(this.scheduleSettings, user?.id, dateTime.getLocalDate())
+            || scheduledShift(this.scheduleSettings, this.profile?.id, dateTime.getLocalDate()) || this.profile?.shift || user?.shift || '';
         const activeShift = (this.shiftDefinitions || []).find(shift => shift.name === currentShiftName);
 
         if (shiftEl) {
-            if (!currentShiftName) {
+            if (API_BASE_URL && !this.scheduleSettings) {
+                shiftEl.textContent = 'Jadwal hari ini belum berhasil dimuat';
+            } else if (!currentShiftName) {
                 shiftEl.textContent = 'Shift belum tersedia';
             } else if (currentShiftName === 'Libur') {
                 shiftEl.textContent = `Shift: Libur (Tidak ada jadwal)`;

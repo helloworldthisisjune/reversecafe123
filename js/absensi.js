@@ -35,7 +35,8 @@ const absensi = {
             const todayAttendance = { ...result.data };
             todayAttendance.date ||= dateTime.getLocalDate();
             if (!todayAttendance.clockIn) {
-                todayAttendance.shift = scheduledShift(settingsRes?.success ? settingsRes.data : null, profileResult?.data?.id || userId, todayAttendance.date)
+                todayAttendance.shift = scheduledShift(settingsRes?.success ? settingsRes.data : null, userId, todayAttendance.date)
+                    || scheduledShift(settingsRes?.success ? settingsRes.data : null, profileResult?.data?.id, todayAttendance.date)
                     || (profileResult?.success && profileResult.data?.shift) || currentUser?.shift || todayAttendance.shift || 'Pagi';
             }
 
