@@ -428,7 +428,7 @@ const adminReports = {
             'rejected': 'Ditolak'
         };
 
-        if (data.length) tbody.innerHTML = data.map((row, index) => `
+        if (data.length) tbody.innerHTML = data.map(row => `
             <tr>
                 <td>${escapeText(row.name)}</td>
                 <td>${escapeText(row.department)}</td>
@@ -441,23 +441,41 @@ const adminReports = {
                         ${statusLabels[row.status]}
                     </span>
                 </td>
-                <td>
-                    <button class="btn-action view" onclick="adminReports.viewLeaveDetail(${index})">
-                        <i class="fas fa-eye"></i>
-                    </button>
-                </td>
+                <td class="leave-actions"></td>
             </tr>
         `).join('');
         const cards = document.getElementById('leave-mobile-cards');
-        if (cards) {
-            cards.replaceChildren(...data.map((row, index) => {
-                const button = document.createElement('button');
-                button.className = 'mobile-card';
-                button.textContent = [row.name, row.dates || row.date, row.status, 'Lihat detail'].join(' · ');
-                button.onclick = () => this.viewLeaveDetail(index);
-                return button;
-            }));
+        if (cards) cards.replaceChildren();
+        data.forEach((row, index) => {
+            this.appendLeaveActions(tbody.rows[index].lastElementChild, row);
+            if (!cards) return;
+            const card = document.createElement('div');
+            card.className = 'mobile-card';
+            const summary = document.createElement('p');
+            summary.textContent = [row.name, row.dates, statusLabels[row.status] || row.status].join(' · ');
+            card.append(summary);
+            this.appendLeaveActions(card, row);
+            cards.append(card);
+        });
+    },
+
+    appendLeaveActions(container, row) {
+        const group = document.createElement('div');
+        group.className = 'leave-action-group';
+        const add = (label, handler) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn-secondary';
+            button.textContent = label;
+            button.onclick = handler;
+            group.append(button);
+        };
+        add('Detail', () => this.viewLeaveDetail(row));
+        if (auth.isAdmin() && row.status === 'pending' && row.id != null && row.id !== '') {
+            add('Setujui', () => this.decide(row, true, group));
+            add('Tolak', () => this.decide(row, false, group));
         }
+        container.append(group);
     },
 
     exportToExcel(type) {
@@ -546,8 +564,7 @@ const adminReports = {
         router.navigate('leave-reports');
     },
 
-    viewLeaveDetail(index) {
-        const row = this.getFilteredLeave()[index];
+    viewLeaveDetail(row) {
         if (!row || !auth.isAdmin()) return;
         const actions = [];
         if (row.status === 'pending' && row.id != null && row.id !== '') {
@@ -571,7 +588,7 @@ const adminReports = {
             if (!result?.success) throw new Error(result?.error || 'Keputusan belum tersimpan.');
             await this.loadData(true);
             this.renderLeaveReports();
-            dialog.close();
+            if (typeof dialog.close === 'function') dialog.close();
             const saved = this.leaveData.find(item => item.category === row.category && String(item.id) === String(row.id));
             if (saved?.status !== (approve ? 'approved' : 'rejected')) {
                 throw new Error('Status terbaru belum terkonfirmasi. Periksa kembali rekap sebelum mengulang.');

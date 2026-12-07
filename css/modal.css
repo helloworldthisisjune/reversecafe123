@@ -304,3 +304,6 @@
 .record-detail dd { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .record-detail img { max-width: 100%; max-height: 55vh; object-fit: contain; }
 .record-detail .modal-actions { flex-wrap: wrap; }
+
+.leave-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.leave-action-group .btn-secondary { padding: .45rem .65rem; min-height: 36px; }
