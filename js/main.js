@@ -462,3 +462,15 @@ window.formUtils = formUtils;
 window.animations = animations;
 window.updateCompanyUI = updateCompanyUI;
 window.onDOMReady = onDOMReady;
+
+function scheduledShift(settings, userId, date) {
+    const [year, month, day] = String(date).split('-').map(Number);
+    const saved = settings?.['shift_schedule_' + year + '-' + (month - 1)];
+    if (!saved) return '';
+    try {
+        const schedule = typeof saved === 'string' ? JSON.parse(saved) : saved;
+        return schedule?.[String(userId)]?.[day] || '';
+    } catch {
+        return '';
+    }
+}

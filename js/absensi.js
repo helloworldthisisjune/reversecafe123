@@ -30,65 +30,12 @@ const absensi = {
                 api.getSettings()
             ]);
 
-            // Sync global schedule shift mapping from Admin to this employee's local instance
-            if (settingsRes && settingsRes.success && settingsRes.data) {
-                const globalSettings = settingsRes.data;
-                const loadedSchedules = {};
-                Object.keys(globalSettings).forEach(k => {
-                    if (k.startsWith('shift_schedule_')) {
-                        const monthKey = k.replace('shift_schedule_', '');
-                        try {
-                            loadedSchedules[monthKey] = JSON.parse(globalSettings[k]);
-                        } catch (e) { }
-                    }
-                });
-                if (Object.keys(loadedSchedules).length > 0) {
-                    storage.set('shift_schedule', loadedSchedules);
-                }
-            }
-
             if (!result?.success) throw new Error(result?.error || 'Gagal memuat absensi');
-            let todayAttendance = result?.data || {};
-
-            if (!todayAttendance.date) {
-                const today = dateTime.getLocalDate();
-                let currentShift = currentUser?.shift || 'Pagi';
-
-                // Automated shift lookup from admin schedule
-                try {
-                    const stringUserId = String(userId);
-                    const schedules = storage.get('shift_schedule', {});
-                    const todayObj = new Date();
-                    const currentYear = todayObj.getFullYear();
-                    const currentMonth = todayObj.getMonth();
-                    const currentDay = todayObj.getDate();
-                    const key = `${currentYear}-${currentMonth}`;
-
-                    console.log('Absen Shift Sync - Key:', key, 'UserId:', stringUserId, 'Day:', currentDay);
-
-                    if (schedules[key] && schedules[key][stringUserId]) {
-                        const assignedShift = schedules[key][stringUserId][currentDay];
-                        console.log('Absen Shift Sync - Found Shift:', assignedShift);
-                        if (assignedShift) {
-                            currentShift = assignedShift;
-                        }
-                    } else {
-                        console.log('Absen Shift Sync - Missing Schedule key or User record.');
-                    }
-                } catch (e) {
-                    console.error('Error reading shift schedule:', e);
-                }
-
-                todayAttendance = {
-                    date: today,
-                    shift: currentShift,
-                    clockIn: null,
-                    clockOut: null,
-                    breakStart: null,
-                    breakEnd: null,
-                    overtimeStart: null,
-                    status: 'waiting'
-                };
+            const todayAttendance = { ...result.data };
+            todayAttendance.date ||= dateTime.getLocalDate();
+            if (!todayAttendance.clockIn) {
+                todayAttendance.shift = scheduledShift(settingsRes?.success ? settingsRes.data : null, userId, todayAttendance.date)
+                    || currentUser?.shift || todayAttendance.shift || 'Pagi';
             }
 
             // Ensure null values are explicitly set (not undefined)

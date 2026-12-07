@@ -25,29 +25,17 @@ const dashboard = {
             const currentUser = auth.getCurrentUser();
             if (currentUser && currentUser.id) {
                 // Fetch attendance and global settings concurrently
-                const [attResult, settingsRes] = await Promise.all([
+                const [attResult, settingsRes, shiftResult] = await Promise.all([
                     api.getAttendance(currentUser.id),
-                    api.getSettings()
+                    api.getSettings(),
+                    api.getShifts()
                 ]);
 
                 this.attendanceData = (attResult && attResult.success) ? attResult.data : [];
 
-                // Sync global schedule shift mapping from Admin to this employee's local instance
-                if (settingsRes && settingsRes.success && settingsRes.data) {
-                    const globalSettings = settingsRes.data;
-                    const loadedSchedules = {};
-                    Object.keys(globalSettings).forEach(k => {
-                        if (k.startsWith('shift_schedule_')) {
-                            const monthKey = k.replace('shift_schedule_', '');
-                            try {
-                                loadedSchedules[monthKey] = JSON.parse(globalSettings[k]);
-                            } catch (e) { }
-                        }
-                    });
-                    if (Object.keys(loadedSchedules).length > 0) {
-                        storage.set('shift_schedule', loadedSchedules);
-                    }
-                }
+                this.scheduleSettings = settingsRes?.success ? settingsRes.data : null;
+                this.shiftDefinitions = shiftResult?.success ? shiftResult.data : [];
+
             }
         } catch (error) {
             console.error('Error loading dashboard data:', error);
@@ -93,41 +81,17 @@ const dashboard = {
         welcomeCard.className = `welcome-card ${className}`;
 
         // Update shift info
-        const shifts = storage.get('shifts', []);
-        let currentShiftName = auth.getCurrentUser()?.shift || 'Pagi';
-
-        // Automated shift lookup from admin schedule
-        try {
-            const userId = String(auth.getCurrentUser()?.id);
-            const schedules = storage.get('shift_schedule', {});
-            const todayObj = new Date();
-            const currentYear = todayObj.getFullYear();
-            const currentMonth = todayObj.getMonth();
-            const currentDay = todayObj.getDate();
-            const key = `${currentYear}-${currentMonth}`;
-
-            console.log('Dashboard Shift Sync - Key:', key, 'UserId:', userId, 'Day:', currentDay);
-
-            if (schedules[key] && schedules[key][userId]) {
-                const assignedShift = schedules[key][userId][currentDay];
-                console.log('Dashboard Shift Sync - Found Shift:', assignedShift);
-                if (assignedShift) {
-                    currentShiftName = assignedShift;
-                }
-            } else {
-                console.log('Dashboard Shift Sync - Missing Schedule key or User record.');
-            }
-        } catch (e) {
-            console.error('Error reading shift schedule:', e);
-        }
-
-        const activeShift = shifts.find(s => s.name === currentShiftName) || shifts[0] || { name: 'Pagi', startTime: '08:00', endTime: '17:00' };
+        const user = auth.getCurrentUser();
+        const currentShiftName = scheduledShift(this.scheduleSettings, user?.id, dateTime.getLocalDate()) || user?.shift || 'Pagi';
+        const activeShift = (this.shiftDefinitions || []).find(shift => shift.name === currentShiftName);
 
         if (shiftEl) {
             if (currentShiftName === 'Libur') {
                 shiftEl.textContent = `Shift: Libur (Tidak ada jadwal)`;
             } else {
-                shiftEl.textContent = `Shift: ${activeShift.name} (${activeShift.startTime} - ${activeShift.endTime})`;
+                shiftEl.textContent = activeShift?.startTime && activeShift?.endTime
+                    ? `Shift: ${currentShiftName} (${activeShift.startTime} - ${activeShift.endTime})`
+                    : `Shift: ${currentShiftName}`;
             }
         }
     },

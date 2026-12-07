@@ -322,7 +322,8 @@ const shiftSchedule = {
             const monthData = this.scheduleData[key] || {};
 
             // Push exact month map configuration to Database API Global Settings
-            await api.saveSetting(`shift_schedule_${key}`, JSON.stringify(monthData));
+            const result = await api.saveSetting(`shift_schedule_${key}`, JSON.stringify(monthData));
+            if (!result?.success) throw new Error(result?.error || "Jadwal belum tersimpan");
 
             // Maintain cache locally
             storage.set('shift_schedule', this.scheduleData);
