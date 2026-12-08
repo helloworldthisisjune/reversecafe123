@@ -102,6 +102,7 @@ const auth = {
                 return;
             }
 
+            this.payrollToken = result.data?.payrollToken || null;
             this.currentUser = user;
             storage.set('session', user);
 
@@ -123,6 +124,8 @@ const auth = {
 
     handleLogout() {
         if (confirm('Apakah Anda yakin ingin logout?')) {
+            if (this.payrollToken) api.request('closePayrollSession', { payrollToken: this.payrollToken });
+            this.payrollToken = null;
             window.payroll?.lock();
             this.currentUser = null;
             storage.remove('session');

@@ -144,16 +144,24 @@ const payroll = {
         button.disabled = true;
         this.element('status').textContent = 'Memuat data...';
         try {
-            const results = await Promise.all([api.getEmployees(), api.getAllAttendance(), api.getAllLeaves(), api.getAllIzin()]);
+            const token = auth.payrollToken;
+            const [master, ...results] = await Promise.all([
+                token ? api.request('getPayrollMaster', { payrollToken: token }) : null,
+                api.getEmployees(), api.getAllAttendance(), api.getAllLeaves(), api.getAllIzin()
+            ]);
+            if (token && (!master?.success || !Array.isArray(master.data))) {
+                throw Error('Master THP Google Sheets belum berhasil dimuat. Masuk ulang sebagai admin.');
+            }
+            const sheetSalaries = new Map(master?.data.map(row => [String(row.id), row.thp]) || []);
             if (!results.every(r => r?.success && Array.isArray(r.data))) throw Error('Data belum lengkap.');
-            if (!auth.isAdmin() || this.element('month').value !== month) return;
+            if (!auth.isAdmin() || auth.payrollToken !== token || this.element('month').value !== month) return;
             const [employees, attendance, leaves, permissions] = results.map(r => r.data);
             const approved = [...leaves, ...permissions].filter(r => String(r.status).trim().toLowerCase() === 'approved');
             this.rows = employees.filter(e => String(e.department).trim().toLowerCase() === 'reverse cafe' || String(e.department).trim().toLowerCase() === 'reverse café').map(employee => {
                 const match = r => String(r.userId) === String(employee.id);
                 const present = new Set(attendance.filter(r => match(r) && r.clockIn && String(r.date).startsWith(month + '-')).map(r => String(r.date).slice(0, 10))).size;
                 const reviewed = approved.filter(r => match(r) && String(r.startDate || r.date).slice(0, 7) <= month && String(r.endDate || r.date).slice(0, 7) >= month).length;
-                return { id: String(employee.id), name: employee.name, present, reviewed, paid: 0, thp: this.salaries?.[String(employee.id)] ?? '', extra: 0, carry: 0 };
+                return { id: String(employee.id), name: employee.name, present, reviewed, paid: 0, thp: sheetSalaries.get(String(employee.id)) ?? this.salaries?.[String(employee.id)] ?? '', extra: 0, carry: 0 };
             });
             this.month = month;
             this.element('status').textContent = this.rows.length ? 'Cek hari hadir dan pengajuan sebelum ekspor payroll.' : 'Departemen Reverse Cafe tidak ditemukan.';
