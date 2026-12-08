@@ -300,6 +300,7 @@ const adminEmployees = {
         const form = document.getElementById('form-add-employee');
         form.reset();
         document.querySelector('#modal-add-employee h3').textContent = employee ? 'Edit Karyawan' : 'Tambah Karyawan Baru';
+        this.loadSalaryField(employee);
         const date = document.getElementById('emp-join-date');
         date.required = !employee;
         if (!employee) date.valueAsDate = new Date();
@@ -321,7 +322,33 @@ const adminEmployees = {
         }
     },
 
+    async loadSalaryField(employee) {
+        const request = this.salaryFieldRequest = {};
+        const field = document.getElementById('emp-thp');
+        const status = document.getElementById('emp-thp-status');
+        document.getElementById('emp-thp-group').hidden = !employee;
+        field.disabled = true;
+        field.value = '';
+        if (!employee) return;
+        const token = auth.payrollToken;
+        if (!token) {
+            status.textContent = 'Masuk ulang sebagai admin untuk membuka THP dari Google Sheets.';
+            return;
+        }
+        status.textContent = 'Memuat THP dari Google Sheets…';
+        const result = await api.request('getPayrollMaster', { payrollToken: token });
+        if (request !== this.salaryFieldRequest || token !== auth.payrollToken) return;
+        if (!result?.success || !Array.isArray(result.data)) {
+            status.textContent = 'Data THP belum berhasil dimuat. Buka kembali form untuk mencoba lagi.';
+            return;
+        }
+        field.value = result.data.find(row => String(row.id) === String(employee.id))?.thp ?? '';
+        field.disabled = false;
+        status.textContent = 'Nominal dipakai di Penggajian setelah disimpan.';
+    },
+
     hideAddModal() {
+        this.salaryFieldRequest = null;
         const modal = document.getElementById('modal-add-employee');
         const form = document.getElementById('form-add-employee');
         if (modal) {
@@ -338,6 +365,8 @@ const adminEmployees = {
 
     async handleAddEmployee(e) {
         e.preventDefault();
+        const submit = e.target.querySelector('[type="submit"]');
+        if (submit.disabled) return;
 
         const name = document.getElementById('emp-name').value;
         const email = document.getElementById('emp-email').value;
@@ -358,12 +387,23 @@ const adminEmployees = {
             avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=${this.getRandomColor()}&color=fff`
         };
 
+        submit.disabled = true;
         try {
             const editing = this.editingId != null;
             if (editing) delete employeeData.avatar;
-            const result = editing
-                ? await api.updateEmployee(this.editingId, employeeData)
-                : await api.addEmployee(employeeData);
+            const field = document.getElementById('emp-thp');
+            const hasThp = editing && !field.disabled && field.value !== '';
+            const result = hasThp
+                ? await api.request('updateEmployeeWithThp', {
+                    payrollToken: auth.payrollToken, id: this.editingId,
+                    profile: employeeData, thp: Number(field.value)
+                })
+                : editing ? await api.updateEmployee(this.editingId, employeeData) : await api.addEmployee(employeeData);
+            if (hasThp && result?.success) {
+                const row = window.payroll.rows.find(item => item.id === String(this.editingId));
+                if (row) row.thp = result.data.thp;
+                window.payroll.render();
+            }
             if (result.success) {
                 await this.loadEmployees();
                 this.updateDeptFilterOptions();
@@ -380,6 +420,8 @@ const adminEmployees = {
         } catch (error) {
             console.error('Error adding employee:', error);
             toast.error('Terjadi kesalahan');
+        } finally {
+            submit.disabled = false;
         }
     },
 
